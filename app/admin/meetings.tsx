@@ -299,7 +299,7 @@ export default function AdminMeetings() {
                 No meetings yet
               </Text>
               <Text style={{ fontSize: 13, color: muted }}>
-                Tap "New" to schedule a meeting.
+                {"Tap \"New\" to schedule a meeting."}
               </Text>
             </View>
           ) : (

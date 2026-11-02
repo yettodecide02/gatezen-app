@@ -440,8 +440,18 @@ export default function BlocksAndUnits() {
                         {units.map((unit) => {
                           const occupied = unit.residents?.length > 0;
                           return (
-                            <View
+                            <TouchableOpacity
                               key={unit.id}
+                              onPress={() =>
+                                router.push({
+                                  pathname: "/admin/unit-residency",
+                                  params: {
+                                    unitId: String(unit.id),
+                                    unitNumber: unit.number,
+                                    blockName: block.name,
+                                  },
+                                })
+                              }
                               style={[
                                 styles.unitChip,
                                 {
@@ -477,7 +487,7 @@ export default function BlocksAndUnits() {
                                   color={occupied ? "#10B981" : muted}
                                 />
                               </TouchableOpacity>
-                            </View>
+                            </TouchableOpacity>
                           );
                         })}
                       </View>
@@ -526,7 +536,11 @@ export default function BlocksAndUnits() {
                     },
                   ]}
                 >
-                  <Feather name="grid" size={16} color={blockNameErr ? "#EF4444" : muted} />
+                  <Feather
+                    name="grid"
+                    size={16}
+                    color={blockNameErr ? "#EF4444" : muted}
+                  />
                   <TextInput
                     style={[styles.fieldInput, { color: textColor }]}
                     placeholder="e.g. Block A, Tower 1"
@@ -704,7 +718,11 @@ export default function BlocksAndUnits() {
                         },
                       ]}
                     >
-                      <Feather name="home" size={16} color={unitNumberErr ? "#EF4444" : muted} />
+                      <Feather
+                        name="home"
+                        size={16}
+                        color={unitNumberErr ? "#EF4444" : muted}
+                      />
                       <TextInput
                         style={[styles.fieldInput, { color: textColor }]}
                         placeholder="e.g. 101, A-01"
@@ -719,8 +737,14 @@ export default function BlocksAndUnits() {
                     </View>
                     {!!unitNumberErr && (
                       <View style={styles.inlineError}>
-                        <Feather name="alert-circle" size={12} color="#EF4444" />
-                        <Text style={styles.inlineErrorText}>{unitNumberErr}</Text>
+                        <Feather
+                          name="alert-circle"
+                          size={12}
+                          color="#EF4444"
+                        />
+                        <Text style={styles.inlineErrorText}>
+                          {unitNumberErr}
+                        </Text>
                       </View>
                     )}
                   </View>
@@ -981,6 +1005,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   createdNum: { fontSize: 11, fontWeight: "600" },
-  inlineError: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 4 },
+  inlineError: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginTop: 4,
+  },
   inlineErrorText: { color: "#EF4444", fontSize: 12, fontWeight: "500" },
 });

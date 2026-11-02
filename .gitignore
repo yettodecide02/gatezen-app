@@ -39,6 +39,9 @@ yarn-error.*
 # local env files
 .env*.local
 
+# Sensitive credentials
+gkeys/
+
 # typescript
 *.tsbuildinfo
 

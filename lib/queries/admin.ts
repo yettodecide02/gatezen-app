@@ -114,6 +114,72 @@ export async function fetchAdminResidents(
   return Array.isArray(raw) ? raw : [];
 }
 
+export async function createAdminMember(token: string | null, payload: object) {
+  const res = await axios.post(`${BASE}/admin/member`, payload, {
+    headers: authHeaders(token),
+  });
+  return res.data;
+}
+
+export async function fetchAdminUnitResidencyInfo(
+  token: string | null,
+  unitId: string,
+) {
+  const res = await axios.get(`${BASE}/admin/unit/${unitId}/residency-info`, {
+    headers: authHeaders(token),
+  });
+  return res.data?.data ?? res.data;
+}
+
+export async function updateAdminResidencyGroupPrimaryContact(
+  token: string | null,
+  groupId: string,
+  newPrimaryId: string,
+) {
+  const res = await axios.patch(
+    `${BASE}/admin/residency-group/${groupId}/primary-contact`,
+    { newPrimaryId },
+    { headers: authHeaders(token) },
+  );
+  return res.data;
+}
+
+export async function dissolveAdminResidencyGroup(
+  token: string | null,
+  groupId: string,
+) {
+  const res = await axios.delete(`${BASE}/admin/residency-group/${groupId}`, {
+    headers: authHeaders(token),
+  });
+  return res.data;
+}
+
+export async function assignAdminResidentToUnit(
+  token: string | null,
+  unitId: string,
+  userId: string,
+) {
+  const res = await axios.post(
+    `${BASE}/admin/units/${unitId}/assign-resident`,
+    { userId },
+    { headers: authHeaders(token) },
+  );
+  return res.data;
+}
+
+export async function removeAdminResidentFromUnit(
+  token: string | null,
+  unitId: string,
+  userId: string,
+) {
+  const res = await axios.post(
+    `${BASE}/admin/units/${unitId}/remove-resident`,
+    { userId },
+    { headers: authHeaders(token) },
+  );
+  return res.data;
+}
+
 export async function updateAdminResident(
   token: string | null,
   residentId: string,

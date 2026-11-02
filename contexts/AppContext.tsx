@@ -21,6 +21,7 @@ import {
   getEnabledFeatures,
   getToken,
   getUser,
+  registerLogoutCallback,
 } from "@/lib/auth";
 
 interface AppUser {
@@ -111,6 +112,11 @@ export function AppContextProvider({
     setEnabledFeatures([]);
     queryClient.clear();
   }, [queryClient]);
+
+  // Register cleanup on logout
+  useEffect(() => {
+    registerLogoutCallback(clearAppContext);
+  }, [clearAppContext]);
 
   return (
     <AppContext.Provider

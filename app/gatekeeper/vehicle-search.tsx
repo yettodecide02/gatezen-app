@@ -446,7 +446,7 @@ export default function VehicleSearch() {
         setLoading(false);
       }
     },
-    [query],
+    [query, token, user?.communityId],
   );
 
   const handleClear = () => {

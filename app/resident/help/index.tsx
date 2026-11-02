@@ -1,4 +1,4 @@
-﻿// @ts-nocheck
+// @ts-nocheck
 import React, { useState } from "react";
 import { ScrollView, Text, View, Pressable, TextInput, Modal, Linking, ActivityIndicator } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -8,6 +8,8 @@ import { useThemeColor } from "@/hooks/useThemeColor";
 import { useColorScheme } from "@/hooks/useColorScheme";
 import Toast from "@/components/Toast";
 import { useToast } from "@/hooks/useToast";
+import { useAppContext } from "@/contexts/AppContext";
+import { createResidentMaintenanceTicket } from "@/lib/queries/resident";
 
 const FAQS = [
   { id: "1", question: "How do I reset my password?", answer: "Go to Login → Forgot Password, enter your registered email, and follow the link sent to you.", category: "Account" },
@@ -38,10 +40,16 @@ export default function Help() {
   const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
   const fieldBg = isDark ? "#111111" : "#F8FAFC";
 
+  const { user, token } = useAppContext();
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedFAQ, setExpandedFAQ] = useState(null);
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ name: "", email: "", topic: "General", message: "" });
+  const [form, setForm] = useState({
+    name: user?.name || "",
+    email: user?.email || "",
+    topic: "General",
+    message: "",
+  });
   const [sending, setSending] = useState(false);
   const { toast, showInfo, showError, showSuccess, hideToast } = useToast();
 
@@ -52,7 +60,14 @@ export default function Help() {
 
   const handleContact = (action) => {
     if (action === "info") { showInfo("Community guidelines document coming soon."); }
-    else if (action === "form") { setShowForm(true); }
+    else if (action === "form") {
+      setForm(prev => ({
+        ...prev,
+        name: prev.name || user?.name || "",
+        email: prev.email || user?.email || "",
+      }));
+      setShowForm(true);
+    }
     else if (action === "email") { Linking.openURL("mailto:support@cgate.com"); }
     else if (action === "phone") { Linking.openURL("tel:+1234567890"); }
   };
@@ -61,12 +76,19 @@ export default function Help() {
     if (!form.name || !form.email || !form.message) { showError("Please fill in all required fields."); return; }
     try {
       setSending(true);
-      await new Promise(r => setTimeout(r, 800));
+      await createResidentMaintenanceTicket(token, {
+        title: `Support: ${form.topic}`,
+        category: form.topic,
+        description: `Submitted by: ${form.name} (${form.email})\n\n${form.message}`,
+      });
       showSuccess("Ticket submitted! We will get back to you shortly.");
       setShowForm(false);
-      setForm({ name: "", email: "", topic: "General", message: "" });
-    } catch { showError("Failed to submit ticket."); }
-    finally { setSending(false); }
+      setForm({ name: user?.name || "", email: user?.email || "", topic: "General", message: "" });
+    } catch (e: any) {
+      showError(e?.response?.data?.error || e?.message || "Failed to submit ticket.");
+    } finally {
+      setSending(false);
+    }
   };
 
   return (

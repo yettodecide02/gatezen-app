@@ -98,19 +98,17 @@ export default ({ config }) => ({
       backendUrl:
         process.env.EXPO_PUBLIC_BACKEND_URL || "https://api.communitygate.in",
       googleSignupPassword:
-        process.env.EXPO_PUBLIC_GOOGLE_SIGNUP_PASSWORD || "1234567890",
+        process.env.EXPO_PUBLIC_GOOGLE_SIGNUP_PASSWORD || "",
       turnUrl:
-        process.env.EXPO_PUBLIC_TURN_URL || "turn:global.relay.metered.ca:80",
+        process.env.EXPO_PUBLIC_TURN_URL || "",
       turnUrlTcp:
-        process.env.EXPO_PUBLIC_TURN_URL_TCP ||
-        "turn:global.relay.metered.ca:80?transport=tcp",
+        process.env.EXPO_PUBLIC_TURN_URL_TCP || "",
       turnUrlTls:
-        process.env.EXPO_PUBLIC_TURN_URL_TLS ||
-        "turns:global.relay.metered.ca:443?transport=tcp",
+        process.env.EXPO_PUBLIC_TURN_URL_TLS || "",
       turnUsername:
-        process.env.EXPO_PUBLIC_TURN_USERNAME || "d54c960469db5a998b2dc569",
+        process.env.EXPO_PUBLIC_TURN_USERNAME || "",
       turnCredential:
-        process.env.EXPO_PUBLIC_TURN_CREDENTIAL || "FzA2/blPOgmib8e7",
+        process.env.EXPO_PUBLIC_TURN_CREDENTIAL || "",
     },
   },
 });

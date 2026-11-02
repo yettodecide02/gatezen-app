@@ -1,4 +1,4 @@
-﻿// @ts-nocheck
+// @ts-nocheck
 import React, { useState, useEffect, useRef } from "react";
 import {
   View,
@@ -62,9 +62,14 @@ export default function ResidentForm() {
       try {
         const { data } = await supabase.auth.getUser();
         if (data?.user) {
-          setName(data.user.user_metadata.full_name || "");
+          setName(data.user.user_metadata?.full_name || "");
           setEmail(data.user.email || "");
-          passwordRef.current = config.googleSignupPassword || "";
+          if (!passwordRef.current) {
+            passwordRef.current =
+              Math.random().toString(36).slice(2) +
+              Math.random().toString(36).slice(2) +
+              "A1!";
+          }
           setStep(2);
         }
       } catch (err) {

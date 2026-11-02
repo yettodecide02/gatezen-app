@@ -79,6 +79,8 @@ export const queryKeys = {
       ["admin", "noticeBoard", communityId] as const,
     parking: (communityId: string) =>
       ["admin", "parking", communityId] as const,
+    unitResidency: (unitId: string) =>
+      ["admin", "unitResidency", unitId] as const,
     surveys: (communityId: string) =>
       ["admin", "surveys", communityId] as const,
     electionPolls: (communityId: string) =>

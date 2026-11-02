@@ -30,6 +30,13 @@ export async function fetchResidentDashboard(
   return res.data;
 }
 
+export async function fetchResidentUnitInfo(token: string | null) {
+  const res = await axios.get(`${BASE}/resident/my-unit-info`, {
+    headers: authHeaders(token),
+  });
+  return res.data?.data ?? res.data;
+}
+
 // ── Profile ────────────────────────────────────────────────────
 export async function fetchResidentProfile(
   token: string | null,

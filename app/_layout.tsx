@@ -248,6 +248,8 @@ export default function RootLayout() {
                 <Stack.Screen name="auth/pending" />
                 <Stack.Screen name="(tabs)" />
                 <Stack.Screen name="admin/index" />
+                <Stack.Screen name="admin/add-member" />
+                <Stack.Screen name="admin/unit-residency" />
                 <Stack.Screen name="gatekeeper" />
                 <Stack.Screen name="auth/callback" />
                 <Stack.Screen name="resident/directory" />

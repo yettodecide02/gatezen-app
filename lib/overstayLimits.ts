@@ -44,10 +44,9 @@ export async function fetchOverstayLimits(): Promise<OverstayLimits> {
   if (_memCache) return { ..._memCache };
 
   try {
-    const [token, communityId] = await Promise.all([getToken(), getCommunityId()]);
-    const res = await axios.get(`${config.backendUrl}/admin/community`, {
+    const [token] = await Promise.all([getToken()]);
+    const res = await axios.get(`${config.backendUrl}/resident/overstay-limits`, {
       headers: { Authorization: `Bearer ${token}` },
-      params:  { communityId },
     });
 
     const data   = res.data?.data || res.data || {};

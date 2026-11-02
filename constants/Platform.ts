@@ -8,14 +8,22 @@ export const Platform = {
   isMobile: RNPlatform.OS === "ios" || RNPlatform.OS === "android",
 };
 
-const { width, height } = Dimensions.get("window");
-
 export const Screen = {
-  width,
-  height,
-  isTablet: Platform.isIOS ? false : width >= 768, // Note: isPad detection requires expo-device
-  isSmall: width < 375,
-  isLarge: width >= 414,
+  get width() {
+    return Dimensions.get("window").width;
+  },
+  get height() {
+    return Dimensions.get("window").height;
+  },
+  get isTablet() {
+    return Platform.isIOS ? false : Dimensions.get("window").width >= 768;
+  },
+  get isSmall() {
+    return Dimensions.get("window").width < 375;
+  },
+  get isLarge() {
+    return Dimensions.get("window").width >= 414;
+  },
 };
 
 export const Styling = {

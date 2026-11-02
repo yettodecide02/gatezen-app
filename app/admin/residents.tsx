@@ -45,6 +45,11 @@ function ResidentCard({
 }) {
   const isDark = theme === "dark";
   const pill = statusPill(resident.status);
+  const subtypeLabel = resident.residentSubtype
+    ? `${resident.residentSubtype.charAt(0)}${resident.residentSubtype
+        .slice(1)
+        .toLowerCase()}`
+    : null;
   const initials = resident.name
     ?.split(" ")
     .map((n) => n[0])
@@ -97,6 +102,27 @@ function ResidentCard({
           <Text style={[styles.residentMeta, { color: muted }]}>
             Joined {new Date(resident.createdAt).toLocaleDateString()}
           </Text>
+          <View style={styles.metaPillRow}>
+            {subtypeLabel && (
+              <View style={[styles.metaPill, { backgroundColor: `${tint}15` }]}>
+                <Text style={[styles.metaPillText, { color: tint }]}>
+                  {subtypeLabel}
+                </Text>
+              </View>
+            )}
+            {resident.isPrimaryContact && (
+              <View
+                style={[
+                  styles.metaPill,
+                  { backgroundColor: "rgba(16,185,129,0.12)" },
+                ]}
+              >
+                <Text style={[styles.metaPillText, { color: "#10B981" }]}>
+                  Primary
+                </Text>
+              </View>
+            )}
+          </View>
           {resident.unit && (
             <Text style={[styles.residentMeta, { color: muted }]}>
               Unit: {resident.unit?.number}
@@ -308,6 +334,12 @@ export default function AdminResidents() {
             </Text>
           </View>
         </View>
+        <TouchableOpacity
+          onPress={() => router.push({ pathname: "/admin/add-member" })}
+          style={[styles.addBtn, { backgroundColor: tint }]}
+        >
+          <Feather name="user-plus" size={16} color="#fff" />
+        </TouchableOpacity>
       </View>
 
       <ScrollView
@@ -602,6 +634,14 @@ const styles = StyleSheet.create({
   residentInfo: { flex: 1, gap: 2 },
   residentName: { fontSize: 14, fontWeight: "600" },
   residentMeta: { fontSize: 12 },
+  metaPillRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 2 },
+  metaPill: {
+    alignSelf: "flex-start",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  metaPillText: { fontSize: 11, fontWeight: "700" },
   statusPill: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
   statusPillText: {
     fontSize: 10,

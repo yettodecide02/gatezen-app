@@ -1,4 +1,4 @@
-﻿// @ts-nocheck
+// @ts-nocheck
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Image,
@@ -49,7 +49,14 @@ export default function LoginScreen() {
 
   useEffect(() => {
     (async () => {
-      if (await isAuthed()) router.replace("/(tabs)/home");
+      if (await isAuthed()) {
+        const u = await getUser<{ status?: string; role?: string }>();
+        if (u?.status === "PENDING") router.replace("/auth/pending");
+        else if (u?.role === "ADMIN") router.replace("/admin");
+        else if (u?.role === "GATEKEEPER")
+          router.replace("/gatekeeper/visitors");
+        else router.replace("/(tabs)/home");
+      }
     })();
   }, []);
 

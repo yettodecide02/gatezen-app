@@ -1,4 +1,4 @@
-﻿// @ts-nocheck
+// @ts-nocheck
 import React, { useCallback, useEffect, useState } from "react";
 import {
   Text,
@@ -373,9 +373,22 @@ export default function GatekeeperScanner() {
                 </Text>
               </Pressable>
               <Pressable
-                onPress={() => {
-                  showSuccess("Entry logged");
-                  resetScan();
+                onPress={async () => {
+                  if (!visitor?.id) return;
+                  try {
+                    setLoading(true);
+                    await axios.post(
+                      `${config.backendUrl}/gatekeeper`,
+                      { id: visitor.id, status: "checked_in" },
+                      { headers: token ? { Authorization: `Bearer ${token}` } : {} }
+                    );
+                    showSuccess("Entry allowed & recorded");
+                    resetScan();
+                  } catch (err: any) {
+                    showError(err?.response?.data?.error || "Failed to record entry");
+                  } finally {
+                    setLoading(false);
+                  }
                 }}
                 style={{
                   flex: 2,

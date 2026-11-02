@@ -1,4 +1,4 @@
-﻿// @ts-nocheck
+// @ts-nocheck
 import React, { useMemo, useState } from "react";
 import {
   ScrollView,
@@ -50,7 +50,7 @@ export default function Documents() {
   const pdfs = useMemo(() => {
     if (!searchQuery.trim()) return allPdfs;
     return allPdfs.filter((p: any) =>
-      p.name.toLowerCase().includes(searchQuery.toLowerCase()),
+      (p?.name ?? "").toLowerCase().includes(searchQuery.toLowerCase()),
     );
   }, [allPdfs, searchQuery]);
 
@@ -58,7 +58,10 @@ export default function Documents() {
     try {
       setDownloadingId(pdf.id);
       const url = `${config.backendUrl}/resident/pdf/${pdf.id}`;
-      const dest = `${FileSystem.documentDirectory}${pdf.name.replace(/[^a-zA-Z0-9._-]/g, "_")}.pdf`;
+      const rawName = pdf?.name || `document_${pdf?.id || "download"}`;
+      const safeName = rawName.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const filename = safeName.endsWith(".pdf") ? safeName : `${safeName}.pdf`;
+      const dest = `${FileSystem.documentDirectory}${filename}`;
       const res = await FileSystem.downloadAsync(url, dest, {
         headers: { Authorization: `Bearer ${token}` },
       });

@@ -613,12 +613,18 @@ export default function CallScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [callMode]);
 
-  // ── Mute: toggle local audio track enabled state ──────────────────────────
+  // ── Mute: toggle local audio track enabled state & hardware mute ──────────
   useEffect(() => {
-    if (!localStreamRef.current) return;
-    localStreamRef.current.getAudioTracks().forEach((track) => {
-      track.enabled = !isMuted;
-    });
+    if (localStreamRef.current) {
+      localStreamRef.current.getAudioTracks().forEach((track) => {
+        track.enabled = !isMuted;
+      });
+    }
+    if (InCallManager) {
+      try {
+        InCallManager.setMicrophoneMute(isMuted);
+      } catch {}
+    }
   }, [isMuted]);
 
   // ── Speaker: route audio output between earpiece and loudspeaker ──────────

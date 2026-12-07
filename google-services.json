@@ -7,9 +7,9 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:1079770925435:android:721000eeccf1e8cf0fd5de",
+        "mobilesdk_app_id": "1:1079770925435:android:1f41f78f5220d6450fd5de",
         "android_client_info": {
-          "package_name": "com.yettodecide.gatezenapp"
+          "package_name": "com.cgate.app"
         }
       },
       "oauth_client": [],

@@ -28,7 +28,7 @@ export default ({ config }) => ({
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO",
       ],
-      package: "com.yettodecide.gatezenapp",
+      package: "com.cgate.app",
       googleServicesFile: "./google-services.json",
     },
     web: {

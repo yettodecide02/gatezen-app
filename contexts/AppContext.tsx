@@ -79,16 +79,16 @@ export function AppContextProvider({
 
   const load = useCallback(async () => {
     try {
-      const [u, t, cid, feats] = await Promise.all([
+      const [u, t] = await Promise.all([
         getUser<AppUser>(),
         getToken(),
-        getCommunityId(),
-        getEnabledFeatures(),
       ]);
       setUser(u);
       setToken(t);
-      setCommunityId(cid);
-      setEnabledFeatures(feats);
+      setCommunityId(u?.communityId ?? null);
+      setEnabledFeatures(
+        Array.isArray(u?.enabledFeatures) ? u.enabledFeatures : [],
+      );
     } catch {
       // Silently ignore — app will redirect to login if user/token are null
     } finally {

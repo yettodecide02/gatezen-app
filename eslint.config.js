@@ -5,7 +5,7 @@ const expoConfig = require("eslint-config-expo/flat");
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ["dist/*", "app/(tabs)/**", "app/hello.tsx"],
+    ignores: ["dist/*"],
     settings: {
       "import/resolver": {
         typescript: {

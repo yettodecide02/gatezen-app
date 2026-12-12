@@ -64,14 +64,12 @@ function daysLeft(endDate) {
 // --- Survey Card ---
 function SurveyCard({
   survey,
-  isAdmin,
   isDark,
   textColor,
   muted,
   tint,
   borderCol,
   onTake,
-  onDelete,
 }) {
   const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
   const st = surveyStatus(survey);
@@ -172,36 +170,8 @@ function SurveyCard({
 
         {/* Action buttons */}
         <View style={styles.surveyActions}>
-          {isAdmin ? (
-            <>
-              <TouchableOpacity
-                onPress={() => router.push(`/survey-results?id=${survey.id}`)}
-                style={[
-                  styles.actionBtnMain,
-                  {
-                    backgroundColor: isDark ? "#0A1E40" : "#DBEAFE",
-                    borderColor: "#3B82F620",
-                  },
-                ]}
-              >
-                <Feather name="bar-chart-2" size={14} color="#3B82F6" />
-                <Text style={[styles.actionBtnMainText, { color: "#3B82F6" }]}>
-                  View Results
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => onDelete(survey.id)}
-                style={[
-                  styles.actionBtnSq,
-                  { backgroundColor: "#FEE2E218", borderColor: "#FEE2E2" },
-                ]}
-              >
-                <Feather name="trash-2" size={14} color="#EF4444" />
-              </TouchableOpacity>
-            </>
-          ) : (
-            <TouchableOpacity
-              onPress={() => onTake(survey)}
+          <TouchableOpacity
+            onPress={() => onTake(survey)}
               disabled={done || !isActive}
               style={[
                 styles.actionBtnMain,
@@ -241,7 +211,6 @@ function SurveyCard({
                     : "Take Survey"}
               </Text>
             </TouchableOpacity>
-          )}
         </View>
       </View>
     </View>
@@ -1005,7 +974,6 @@ export default function Surveys() {
     user?.id ?? "",
     user?.communityId ?? "",
   );
-  const isAdmin = user?.role === "ADMIN";
 
   const {
     data: surveys = [],
@@ -1143,15 +1111,6 @@ export default function Surveys() {
             </Text>
           </View>
         </View>
-        {isAdmin && (
-          <TouchableOpacity
-            style={[styles.headerBtn, { backgroundColor: tint }]}
-            onPress={() => setShowCreateModal(true)}
-          >
-            <Feather name="plus" size={16} color="#ffffff" />
-            <Text style={styles.headerBtnText}>Create</Text>
-          </TouchableOpacity>
-        )}
       </View>
 
       <ScrollView
@@ -1319,14 +1278,12 @@ export default function Surveys() {
                   <SurveyCard
                     key={s.id}
                     survey={s}
-                    isAdmin={isAdmin}
                     isDark={isDark}
                     textColor={textColor}
                     muted={muted}
                     tint={tint}
                     borderCol={borderCol}
                     onTake={(sv) => setTakingSurvey(sv)}
-                    onDelete={(id) => setDeleteConfirmId(id)}
                   />
                 ))}
               </View>

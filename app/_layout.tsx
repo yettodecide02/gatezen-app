@@ -19,12 +19,21 @@ import { useColorScheme } from "@/hooks/useColorScheme";
 import { setupAxiosInterceptors } from "@/lib/api";
 import { getToken } from "@/lib/auth";
 import queryClient from "@/lib/queryClient";
-import { subscribeToIncomingCalls } from "@/lib/intercom";
+import {
+  busyCall,
+  emitBusyMissedCall,
+  getActiveCallId,
+  subscribeToIncomingCalls,
+} from "@/lib/intercom";
 import {
   configureNotificationHandler,
   createNotificationChannel,
   registerForPushNotifications,
 } from "@/lib/notifications";
+
+// Shared dedup set across Supabase Realtime & FCM push listeners so the same callId
+// never pushes /intercom/call twice even across a single render frame.
+const handledIntercomCallIds = new Set<string>();
 
 /**
  * Handles the global incoming-call Supabase subscription.
@@ -44,7 +53,20 @@ function IntercomSubscription() {
   useEffect(() => {
     if (!user?.id) return;
     const unsub = subscribeToIncomingCalls(user.id, (payload) => {
-      if (pathnameRef.current?.includes("intercom/call")) return;
+      if (!payload?.callId || handledIntercomCallIds.has(payload.callId)) {
+        return;
+      }
+      const activeCallId = getActiveCallId();
+      if (
+        (pathnameRef.current?.includes("intercom/call") || activeCallId) &&
+        activeCallId !== payload.callId
+      ) {
+        handledIntercomCallIds.add(payload.callId);
+        busyCall(payload, user.id).catch(() => {});
+        emitBusyMissedCall(payload.callerName || "Someone");
+        return;
+      }
+      handledIntercomCallIds.add(payload.callId);
       router.push({
         pathname: "/intercom/call",
         params: {
@@ -55,6 +77,7 @@ function IntercomSubscription() {
           peerName: payload.callerName,
           peerUnit: payload.callerUnit ?? "",
           peerBlock: payload.callerBlock ?? "",
+          sentAt: String(Date.now()),
         },
       });
     });
@@ -120,37 +143,91 @@ export default function RootLayout() {
     });
   }, []);
 
+  const lastResponseHandledRef = useRef(false);
+
+  const [loaded] = useFonts({
+    SpaceMono: require("../assets/fonts/SpaceMono-Regular.ttf"),
+  });
+
   // Shared handler so the same navigation logic runs for both:
   //   (a) background/foreground notification taps  → addNotificationResponseReceivedListener
   //   (b) killed-app launches via notification tap → getLastNotificationResponseAsync
   const handleNotificationResponse = useCallback(
-    (data: Record<string, string>) => {
+    (data: Record<string, string>, actionIdentifier?: string) => {
       if (!data?.type) return;
       switch (data.type) {
         case "VISITOR_CHECKIN":
+        case "VISITOR_CHECKOUT":
           router.push("/resident/visitors/passes");
           break;
         case "PACKAGE":
-          router.push("/resident/mypackages");
+          router.push("/(tabs)/mypackages");
           break;
         case "ANNOUNCEMENT":
           router.push("/(tabs)/home");
           break;
+        case "notice":
+          router.push("/resident/notice-board");
+          break;
+        case "survey":
+          router.push("/resident/surveys");
+          break;
+        case "poll":
+          router.push("/resident/election-polls");
+          break;
+        case "MEETING":
+          router.push("/resident/meetings");
+          break;
+        case "EMERGENCY_SOS":
+          router.push("/resident/community/emergency");
+          break;
         case "TICKET_UPDATE":
           router.push("/resident/maintenance");
           break;
+        case "MAINTENANCE_REQUEST":
+          router.push("/admin/maintenance");
+          break;
+        case "VEHICLE_REQUEST":
+          router.push("/admin/vehicles");
+          break;
+        case "NEW_RESIDENT":
         case "NEW_USER":
           router.push("/admin");
           break;
         case "BOOKING_REMINDER":
           router.push("/resident/bookings");
           break;
-        case "INTERCOM_CALL":
+        case "INTERCOM_CALL": {
+          if (actionIdentifier === "DECLINE") {
+            Notifications.dismissAllNotificationsAsync().catch(() => {});
+            break;
+          }
+          const sentAt = data.sentAt ? Number(data.sentAt) : 0;
+          if (sentAt > 0 && Date.now() - sentAt > 45_000) {
+            break;
+          }
           if (
-            !pathnameRef.current?.includes("intercom/call") &&
             data.callId &&
-            data.callerId
+            data.callerId &&
+            !handledIntercomCallIds.has(data.callId)
           ) {
+            const activeCallId = getActiveCallId();
+            if (
+              (pathnameRef.current?.includes("intercom/call") || activeCallId) &&
+              activeCallId !== data.callId
+            ) {
+              handledIntercomCallIds.add(data.callId);
+              busyCall({
+                callId: data.callId,
+                callType: (data.callType as any) ?? "R2G",
+                callerId: data.callerId,
+                callerName: data.callerName ?? "Unknown",
+                receiverId: "",
+              }).catch(() => {});
+              emitBusyMissedCall(data.callerName || "Someone");
+              break;
+            }
+            handledIntercomCallIds.add(data.callId);
             router.push({
               pathname: "/intercom/call",
               params: {
@@ -161,10 +238,13 @@ export default function RootLayout() {
                 peerName: data.callerName ?? "Unknown",
                 peerUnit: data.callerUnit ?? "",
                 peerBlock: data.callerBlock ?? "",
+                sentAt: data.sentAt ?? String(Date.now()),
+                ...(actionIdentifier === "ANSWER" ? { autoAccept: "1" } : {}),
               },
             });
           }
           break;
+        }
         default:
           break;
       }
@@ -172,23 +252,34 @@ export default function RootLayout() {
     [],
   );
 
+  // Handle the notification that LAUNCHED the app from a killed state,
+  // only after fonts are loaded so the Stack navigator is mounted.
   useEffect(() => {
-    // Handle the notification that LAUNCHED the app from a killed state.
-    // addNotificationResponseReceivedListener does NOT fire for this case;
-    // only getLastNotificationResponseAsync() catches it.
+    if (!loaded || lastResponseHandledRef.current) return;
+    lastResponseHandledRef.current = true;
     Notifications.getLastNotificationResponseAsync().then((response) => {
       if (!response) return;
       const data = response.notification.request.content.data as Record<
         string,
         string
       >;
-      handleNotificationResponse(data);
+      handleNotificationResponse(data, response.actionIdentifier);
     });
+  }, [loaded, handleNotificationResponse]);
 
+  useEffect(() => {
     // Listen for notifications received while app is in foreground
     notificationListener.current =
-      Notifications.addNotificationReceivedListener(() => {
-        // Notification received — badge / alert handled by configureNotificationHandler
+      Notifications.addNotificationReceivedListener((notification) => {
+        const data = notification.request.content.data as Record<
+          string,
+          string
+        >;
+        if (data?.type === "INTERCOM_CALL") {
+          handleNotificationResponse(data);
+        } else if (data?.type === "INTERCOM_CALL_CANCELLED") {
+          Notifications.dismissAllNotificationsAsync().catch(() => {});
+        }
       });
 
     // Listen for taps on notifications (foreground or background — NOT killed state)
@@ -198,7 +289,7 @@ export default function RootLayout() {
           string,
           string
         >;
-        handleNotificationResponse(data);
+        handleNotificationResponse(data, response.actionIdentifier);
       });
 
     return () => {
@@ -206,10 +297,6 @@ export default function RootLayout() {
       responseListener.current?.remove();
     };
   }, [handleNotificationResponse]);
-
-  const [loaded] = useFonts({
-    SpaceMono: require("../assets/fonts/SpaceMono-Regular.ttf"),
-  });
 
   if (!loaded) {
     return null;
@@ -262,6 +349,7 @@ export default function RootLayout() {
                     headerShown: false,
                     presentation: "fullScreenModal",
                     animation: "slide_from_bottom",
+                    gestureEnabled: false,
                   }}
                 />
               </Stack>

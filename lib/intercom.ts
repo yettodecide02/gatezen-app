@@ -1,5 +1,6 @@
 // @ts-nocheck
 import axios from "axios";
+import { NativeModules, Platform } from "react-native";
 import supabase from "@/lib/supabase";
 import { config } from "@/lib/config";
 
@@ -9,18 +10,32 @@ export type CallEventType =
   | "call:incoming"
   | "call:accepted"
   | "call:rejected"
+  | "call:busy"
   | "call:ended"
   | "call:sdp_offer"
-  | "call:sdp_answer";
+  | "call:sdp_answer"
+  | "call:ice_candidate";
 
 /**
  * Payload for WebRTC SDP exchange events (call:sdp_offer / call:sdp_answer).
- * The sdp field contains the complete SDP including all ICE candidates so
- * no separate trickle-ICE signalling is needed.
  */
 export interface WebRTCPayload {
   callId: string;
+  senderId?: string;
   sdp: { type: string; sdp: string };
+}
+
+/**
+ * Payload for Trickle ICE candidate exchange (call:ice_candidate).
+ */
+export interface IceCandidatePayload {
+  callId: string;
+  senderId?: string;
+  candidate: {
+    candidate: string;
+    sdpMid?: string | null;
+    sdpMLineIndex?: number | null;
+  };
 }
 
 export interface CallPayload {
@@ -32,10 +47,53 @@ export interface CallPayload {
   callerBlock?: string;
   receiverId: string;
   receiverName?: string;
+  senderId?: string;
+}
+
+export interface CallRoomHandle {
+  send: (
+    type: CallEventType,
+    payload: CallPayload | WebRTCPayload | IceCandidatePayload,
+  ) => Promise<void>;
+  leave: () => void;
 }
 
 export function generateCallId(): string {
   return `cid_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+// ── Active call state & concurrent caller notifications ──────────────────────
+let _activeCallId: string | null = null;
+const _busyMissedListeners = new Set<(callerName: string) => void>();
+
+export function setActiveCallId(callId: string | null): void {
+  _activeCallId = callId;
+  if (Platform.OS === "android") {
+    try {
+      NativeModules.IntercomState?.setInCall(Boolean(callId), callId);
+    } catch {}
+  }
+}
+
+export function getActiveCallId(): string | null {
+  return _activeCallId;
+}
+
+export function emitBusyMissedCall(callerName: string): void {
+  _busyMissedListeners.forEach((cb) => {
+    try {
+      cb(callerName);
+    } catch {}
+  });
+}
+
+export function subscribeBusyMissedCalls(
+  cb: (callerName: string) => void,
+): () => void {
+  _busyMissedListeners.add(cb);
+  return () => {
+    _busyMissedListeners.delete(cb);
+  };
 }
 
 /**
@@ -58,35 +116,79 @@ export function subscribeToIncomingCalls(
 }
 
 /**
- * Subscribe to call events addressed to a user.
- * Each call uses an isolated channel keyed on callId so stale events
- * from a previous call on the same userId never bleed into the new one.
- * Returns a cleanup function that unsubscribes.
+ * Join a persistent, call-scoped signaling room (`intercom:room:${callId}`).
+ * Both caller and receiver subscribe once on entering CallScreen, so every
+ * subsequent message (accepted, SDP offer/answer, trickle ICE candidates, end)
+ * is sent immediately without opening/closing ephemeral channels.
  */
-export function subscribeToUserChannel(
-  userId: string,
+export function joinCallRoom(
   callId: string,
-  onEvent: (type: CallEventType, payload: CallPayload) => void,
-): () => void {
-  const ch = supabase
-    .channel(`intercom:${userId}:${callId}`)
-    .on("broadcast", { event: "*" }, ({ event, payload }) => {
-      onEvent(event as CallEventType, payload as CallPayload);
-    })
-    .subscribe();
+  currentUserId: string,
+  onEvent: (type: CallEventType, payload: any) => void,
+): CallRoomHandle {
+  const ch = supabase.channel(`intercom:room:${callId}`, {
+    config: { broadcast: { self: false } },
+  });
 
-  return () => supabase.removeChannel(ch);
+  let isSubscribed = false;
+  let left = false;
+
+  const readyPromise = new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("Room subscribe timeout")), 8000);
+    ch
+      .on("broadcast", { event: "*" }, ({ event, payload }) => {
+        if (left) return;
+        if (payload?.senderId && payload.senderId === currentUserId) return;
+        onEvent(event as CallEventType, payload);
+      })
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          isSubscribed = true;
+          clearTimeout(timer);
+          resolve();
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          clearTimeout(timer);
+          reject(new Error(status));
+        }
+      });
+  });
+
+  // Prevent unhandled rejection if caller leaves before subscribing
+  readyPromise.catch(() => {});
+
+  return {
+    send: async (type, payload) => {
+      if (left) return;
+      if (!isSubscribed) {
+        await readyPromise;
+      }
+      if (left) return;
+      await ch.send({
+        type: "broadcast",
+        event: type,
+        payload: { ...payload, senderId: currentUserId },
+      });
+    },
+    leave: () => {
+      if (left) return;
+      left = true;
+      // Short grace delay lets any final call:ended/call:rejected flush over WS
+      setTimeout(() => {
+        supabase.removeChannel(ch);
+      }, 200);
+    },
+  };
 }
 
 /**
- * Send a call event to another user's channel.
- * The channel is keyed on callId so each call has an isolated signalling lane.
+ * Legacy helper: send a call event to another user's ephemeral channel.
+ * Used as fallback if the room handle is unavailable.
  */
 async function sendToUser(
   userId: string,
   callId: string,
   type: CallEventType,
-  payload: CallPayload | WebRTCPayload,
+  payload: CallPayload | WebRTCPayload | IceCandidatePayload,
 ): Promise<void> {
   const ch = supabase.channel(`intercom:${userId}:${callId}`);
 
@@ -104,8 +206,7 @@ async function sendToUser(
   });
 
   await ch.send({ type: "broadcast", event: type, payload });
-  // Brief wait to ensure the message is flushed before unsubscribing
-  await new Promise((r) => setTimeout(r, 300));
+  await new Promise((r) => setTimeout(r, 150));
   supabase.removeChannel(ch);
 }
 
@@ -125,36 +226,102 @@ export const initiateCall = (p: CallPayload) => {
     });
   }).then(async () => {
     await ch.send({ type: "broadcast", event: "call:incoming", payload: p });
-    await new Promise((r) => setTimeout(r, 300));
+    await new Promise((r) => setTimeout(r, 150));
     supabase.removeChannel(ch);
   });
 };
 
 /** Send call:accepted to the caller. */
-export const acceptCall = (p: CallPayload) =>
-  sendToUser(p.callerId, p.callId, "call:accepted", p);
+export const acceptCall = (p: CallPayload, room?: CallRoomHandle | null) =>
+  room
+    ? room.send("call:accepted", p)
+    : sendToUser(p.callerId, p.callId, "call:accepted", p);
 
 /** Send call:rejected to the caller. */
-export const rejectCall = (p: CallPayload) =>
-  sendToUser(p.callerId, p.callId, "call:rejected", p);
+export const rejectCall = (p: CallPayload, room?: CallRoomHandle | null) =>
+  room
+    ? room.send("call:rejected", p)
+    : sendToUser(p.callerId, p.callId, "call:rejected", p);
+
+/**
+ * Tell a 2nd/3rd caller on their call room that the receiver is currently busy
+ * on another call (or already ringing).
+ */
+export async function busyCall(
+  p: CallPayload,
+  currentUserId?: string,
+): Promise<void> {
+  if (!p?.callId) return;
+  const ch = supabase.channel(`intercom:room:${p.callId}`, {
+    config: { broadcast: { self: false } },
+  });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("Timeout")), 5000);
+      ch.subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          clearTimeout(timer);
+          resolve();
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          clearTimeout(timer);
+          reject(new Error(status));
+        }
+      });
+    });
+    await ch.send({
+      type: "broadcast",
+      event: "call:busy",
+      payload: { ...p, senderId: currentUserId ?? p.receiverId },
+    });
+    await new Promise((r) => setTimeout(r, 150));
+  } finally {
+    supabase.removeChannel(ch);
+  }
+}
 
 /** Send call:ended to the other party. */
-export const endCall = (otherUserId: string, p: CallPayload) =>
-  sendToUser(otherUserId, p.callId, "call:ended", p);
+export const endCall = (
+  otherUserId: string,
+  p: CallPayload,
+  room?: CallRoomHandle | null,
+) =>
+  room
+    ? room.send("call:ended", p)
+    : sendToUser(otherUserId, p.callId, "call:ended", p);
 
-/** Send SDP offer (all ICE candidates included) from caller to receiver. */
-export const sendSdpOffer = (targetUserId: string, p: WebRTCPayload) =>
-  sendToUser(targetUserId, p.callId, "call:sdp_offer", p);
+/** Send SDP offer from caller to receiver. */
+export const sendSdpOffer = (
+  targetUserId: string,
+  p: WebRTCPayload,
+  room?: CallRoomHandle | null,
+) =>
+  room
+    ? room.send("call:sdp_offer", p)
+    : sendToUser(targetUserId, p.callId, "call:sdp_offer", p);
 
-/** Send SDP answer (all ICE candidates included) from receiver to caller. */
-export const sendSdpAnswer = (targetUserId: string, p: WebRTCPayload) =>
-  sendToUser(targetUserId, p.callId, "call:sdp_answer", p);
+/** Send SDP answer from receiver to caller. */
+export const sendSdpAnswer = (
+  targetUserId: string,
+  p: WebRTCPayload,
+  room?: CallRoomHandle | null,
+) =>
+  room
+    ? room.send("call:sdp_answer", p)
+    : sendToUser(targetUserId, p.callId, "call:sdp_answer", p);
+
+/** Send a Trickle ICE candidate to the peer. */
+export const sendIceCandidate = (
+  targetUserId: string,
+  p: IceCandidatePayload,
+  room?: CallRoomHandle | null,
+) =>
+  room
+    ? room.send("call:ice_candidate", p)
+    : sendToUser(targetUserId, p.callId, "call:ice_candidate", p);
 
 /**
  * Send a push notification to the call receiver so they get an alert
  * even when their app is running in the background or closed.
- * This is best-effort — failures are silently ignored since the
- * Supabase Realtime broadcast is the primary call-delivery mechanism.
  */
 export async function notifyCallReceiver(
   payload: CallPayload,
@@ -176,7 +343,6 @@ export async function notifyCallReceiver(
       { headers: { Authorization: `Bearer ${token}` } },
     );
   } catch (err) {
-    // Non-critical — do not block the call, but log so we can diagnose push issues
     console.warn(
       "[Intercom] notifyCallReceiver failed (push not delivered):",
       err,
@@ -186,8 +352,6 @@ export async function notifyCallReceiver(
 
 /**
  * Tell the receiver (via push) that the caller cancelled before they answered.
- * Best-effort — allows the receiver to clear the incoming-call notification
- * even when their app is backgrounded/killed.
  */
 export async function notifyCallCancelled(
   payload: CallPayload,

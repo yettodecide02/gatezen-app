@@ -28,10 +28,10 @@ import {
   deleteAdminParkingSpot,
 } from "@/lib/queries/admin";
 
-const SPOT_TYPES = ["2W", "4W", "EV"];
+const SPOT_TYPES = ["TWO_WHEELER", "FOUR_WHEELER", "EV"];
 const TYPE_CFG = {
-  "2W": { label: "2-Wheeler", color: "#10B981" },
-  "4W": { label: "4-Wheeler", color: "#3B82F6" },
+  TWO_WHEELER: { label: "2-Wheeler", color: "#10B981" },
+  FOUR_WHEELER: { label: "4-Wheeler", color: "#3B82F6" },
   EV: { label: "EV", color: "#8B5CF6" },
 };
 
@@ -56,7 +56,7 @@ export default function AdminParking() {
 
   // Form
   const [spotNumber, setSpotNumber] = useState("");
-  const [spotType, setSpotType] = useState("4W");
+  const [spotType, setSpotType] = useState("FOUR_WHEELER");
   const [floor, setFloor] = useState("");
   const [block, setBlock] = useState("");
   const [pricePerDay, setPricePerDay] = useState("");
@@ -121,7 +121,7 @@ export default function AdminParking() {
 
   const resetForm = () => {
     setSpotNumber("");
-    setSpotType("4W");
+    setSpotType("FOUR_WHEELER");
     setFloor("");
     setBlock("");
     setPricePerDay("");
@@ -140,7 +140,7 @@ export default function AdminParking() {
       spotType,
       floor: floor.trim() || null,
       block: block.trim() || null,
-      pricePerDay: pricePerDay ? Number(pricePerDay) : null,
+      pricePerDay: pricePerDay && !isNaN(Number(pricePerDay)) ? Number(pricePerDay) : 0,
       isAvailable: true,
     });
   };
@@ -205,8 +205,8 @@ export default function AdminParking() {
             paddingVertical: 9,
           }}
         >
-          <Feather name="plus" size={16} color="#fff" />
-          <Text style={{ fontSize: 13, fontWeight: "700", color: "#fff" }}>
+          <Feather name="plus" size={16} color={isDark ? "#11181C" : "#fff"} />
+          <Text style={{ fontSize: 13, fontWeight: "700", color: isDark ? "#11181C" : "#fff" }}>
             Add Spot
           </Text>
         </Pressable>
@@ -253,7 +253,7 @@ export default function AdminParking() {
             </View>
           ) : (
             spots.map((s) => {
-              const tc = TYPE_CFG[s.spotType] ?? TYPE_CFG["4W"];
+              const tc = TYPE_CFG[s.spotType] ?? TYPE_CFG["FOUR_WHEELER"];
               const isAvail = s.isAvailable !== false;
               return (
                 <View

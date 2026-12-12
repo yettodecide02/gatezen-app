@@ -5,7 +5,7 @@ import DateTimePicker, {
 } from "@react-native-community/datetimepicker";
 import { Picker } from "@react-native-picker/picker";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Platform,
@@ -27,24 +27,19 @@ import { useAppContext } from "@/contexts/AppContext";
 import { queryKeys } from "@/lib/queryKeys";
 import { fetchAdminVisitorLogByDate } from "@/lib/queries/admin";
 import { useQuery } from "@tanstack/react-query";
+import {
+  DEFAULT_OVERSTAY_LIMITS,
+  fetchOverstayLimits,
+} from "@/lib/overstayLimits";
 
-// Overstay limits — must match admin-overstay.tsx
-const OVERSTAY_LIMITS = {
-  DELIVERY: 10,
-  GUEST: 240,
-  STAFF: 600,
-  CAB_AUTO: 15,
-  OTHER: 120,
-};
-
-function getOverstayCount(visitors) {
+function getOverstayCount(visitors, limits = DEFAULT_OVERSTAY_LIMITS) {
   return visitors.filter((v) => {
     if (!v.checkInAt || v.checkOutAt) return false;
     const mins = Math.floor(
       (Date.now() - new Date(v.checkInAt).getTime()) / 60000,
     );
     const limit =
-      OVERSTAY_LIMITS[v.visitorType?.toUpperCase()] ?? OVERSTAY_LIMITS.OTHER;
+      limits[v.visitorType?.toUpperCase()] ?? limits.OTHER ?? 120;
     return mins > limit;
   }).length;
 }
@@ -204,7 +199,11 @@ export default function VisitorLog() {
   };
 
   // Live overstay count badge for header button
-  const overstayCount = getOverstayCount(visitors);
+  const [overstayLimits, setOverstayLimits] = useState(DEFAULT_OVERSTAY_LIMITS);
+  useEffect(() => {
+    fetchOverstayLimits().then((data) => setOverstayLimits(data));
+  }, []);
+  const overstayCount = getOverstayCount(visitors, overstayLimits);
 
   const inputBg = isDark ? "#252525" : "#F8FAFC";
   const inputBorder = isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.1)";
@@ -535,7 +534,9 @@ export default function VisitorLog() {
                         <Picker.Item label="All Types" value="ALL" />
                         <Picker.Item label="Guest" value="GUEST" />
                         <Picker.Item label="Delivery" value="DELIVERY" />
+                        <Picker.Item label="Staff" value="STAFF" />
                         <Picker.Item label="Cab / Auto" value="CAB_AUTO" />
+                        <Picker.Item label="Other" value="OTHER" />
                       </Picker>
                     </View>
                   </View>

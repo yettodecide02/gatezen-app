@@ -67,7 +67,7 @@ export default function GatekeeperVisitors() {
   const { data: kidPasses = [] } = useQuery({
     queryKey: kidPassesKey,
     queryFn: () => fetchGatekeeperKidPasses(token),
-    enabled: !!token,
+    enabled: !!token && enabledFeatures.includes("KIDS_CHECKOUT"),
     staleTime: 2 * 60 * 1000,
   });
 
@@ -304,7 +304,7 @@ export default function GatekeeperVisitors() {
                           style={{ fontSize: 12, color: muted, marginTop: 1 }}
                         >
                           {v.visitorType || "Guest"}
-                          {v.phone ? ` · ${v.phone}` : ""}
+                          {(v.contact || v.phone) ? ` · ${v.contact || v.phone}` : ""}
                         </Text>
                         {(v.expectedAt || v.visitDate) && (
                           <Text style={{ fontSize: 11, color: muted }}>

@@ -230,10 +230,9 @@ export default function Visitors() {
     } else setNameErr("");
     if (
       type === "GUEST" &&
-      email.trim() &&
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+      (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
     ) {
-      setEmailErr("Enter a valid email address");
+      setEmailErr("Valid email is required for Guest visitors");
       valid = false;
     } else setEmailErr("");
     if (!valid) return;
@@ -489,7 +488,7 @@ export default function Visitors() {
               <Text style={{ fontSize: 13, color: text }}>{fmtShort(to)}</Text>
             </Pressable>
             <Pressable
-              onPress={load}
+              onPress={() => load()}
               style={{
                 paddingHorizontal: 14,
                 paddingVertical: 10,
@@ -998,10 +997,10 @@ export default function Visitors() {
               })}
             >
               {submitting ? (
-                <ActivityIndicator color="#fff" size="small" />
+                <ActivityIndicator color={isDark ? "#11181C" : "#fff"} size="small" />
               ) : (
                 <Text
-                  style={{ fontSize: 15, fontWeight: "700", color: "#fff" }}
+                  style={{ fontSize: 15, fontWeight: "700", color: isDark ? "#11181C" : "#fff" }}
                 >
                   Send Invite
                 </Text>
@@ -1018,7 +1017,10 @@ export default function Visitors() {
           mode="date"
           onChange={(e, d) => {
             setShowFromPicker(false);
-            if (e.type === "set" && d) setFrom(d.toISOString().split("T")[0]);
+            if (e.type === "set" && d) {
+              const p = (n: number) => String(n).padStart(2, "0");
+              setFrom(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`);
+            }
           }}
         />
       )}
@@ -1028,7 +1030,10 @@ export default function Visitors() {
           mode="date"
           onChange={(e, d) => {
             setShowToPicker(false);
-            if (e.type === "set" && d) setTo(d.toISOString().split("T")[0]);
+            if (e.type === "set" && d) {
+              const p = (n: number) => String(n).padStart(2, "0");
+              setTo(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`);
+            }
           }}
         />
       )}
@@ -1038,8 +1043,10 @@ export default function Visitors() {
           mode="date"
           onChange={(e, d) => {
             setShowDatePicker(false);
-            if (e.type === "set" && d)
-              setExpectedDate(d.toISOString().split("T")[0]);
+            if (e.type === "set" && d) {
+              const p = (n: number) => String(n).padStart(2, "0");
+              setExpectedDate(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`);
+            }
           }}
         />
       )}

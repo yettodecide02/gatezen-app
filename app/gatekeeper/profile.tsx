@@ -309,7 +309,7 @@ export default function GatekeeperProfile() {
       <ConfirmModal
         visible={showLogout}
         title="Sign Out"
-        description="Are you sure you want to sign out?"
+        message="Are you sure you want to sign out?"
         onCancel={() => setShowLogout(false)}
         onConfirm={confirmLogout}
         loading={loggingOut}

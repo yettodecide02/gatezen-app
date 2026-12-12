@@ -12,7 +12,7 @@ import {
 } from "react-native";
 import axios from "axios";
 import { router } from "expo-router";
-import { isAuthed, setToken, setUser } from "@/lib/auth";
+import { getUser, isAuthed, setToken, setUser } from "@/lib/auth";
 import { useAppContext } from "@/contexts/AppContext";
 import GoogleSignin from "@/components/GoogleSignin";
 import Toast from "@/components/Toast";

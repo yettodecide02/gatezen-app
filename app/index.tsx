@@ -13,10 +13,20 @@ export default function IndexRedirect() {
         return;
       }
 
-      // If app was launched from a notification response, let _layout handle the deep link
+      // If app was launched from an actionable notification response, let _layout handle the deep link
       const lastResponse = await Notifications.getLastNotificationResponseAsync().catch(() => null);
       if (lastResponse) {
-        return;
+        const data = lastResponse.notification.request.content.data as
+          | Record<string, string>
+          | undefined;
+        const isIntercom = data?.type === "INTERCOM_CALL";
+        const sentAt = data?.sentAt ? Number(data.sentAt) : 0;
+        const isStaleCall = isIntercom && sentAt > 0 && Date.now() - sentAt > 45_000;
+        const isDeclinedCall = isIntercom && lastResponse.actionIdentifier === "DECLINE";
+        const isCancelledCall = data?.type === "INTERCOM_CALL_CANCELLED";
+        if (!isStaleCall && !isDeclinedCall && !isCancelledCall) {
+          return;
+        }
       }
 
       const user = await getUser<{ status?: string; role?: string }>();

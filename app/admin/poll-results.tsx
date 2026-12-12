@@ -122,9 +122,9 @@ const barStyles = StyleSheet.create({
 // ─── Voter Row ────────────────────────────────────────────────
 
 function VoterRow({ voter, color, isDark, textColor, muted, borderCol }) {
-  const initials = voter.name
+  const initials = (voter.name || "Unknown")
     .split(" ")
-    .map((w) => w[0])
+    .map((w) => w[0] || "")
     .join("")
     .slice(0, 2)
     .toUpperCase();

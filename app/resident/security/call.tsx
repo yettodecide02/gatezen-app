@@ -37,6 +37,7 @@ function getInitials(name = "") {
   );
 }
 
+let lastCallTapAt = 0;
 function navigateToCall(opts: {
   callType: "R2G" | "R2R";
   peerId: string;
@@ -44,6 +45,10 @@ function navigateToCall(opts: {
   peerUnit?: string;
   peerBlock?: string;
 }) {
+  if (!opts.peerId) return;
+  const now = Date.now();
+  if (now - lastCallTapAt < 800) return;
+  lastCallTapAt = now;
   router.push({
     pathname: "/intercom/call",
     params: {
@@ -74,18 +79,26 @@ export default function ResidentIntercom() {
 
   const [gatekeeper, setGatekeeper] = useState<{ id: string; name: string } | null>(null);
   const [loadingGK, setLoadingGK] = useState(true);
+  const [intercomDisabled, setIntercomDisabled] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [residents, setResidents] = useState<any[]>([]);
   const [loadingRes, setLoadingRes] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [query, setQuery] = useState("");
 
   const loadData = useCallback(async () => {
-    const [token, communityId] = await Promise.all([getToken(), getCommunityId()]);
+    const [token, communityId, user] = await Promise.all([
+      getToken(),
+      getCommunityId(),
+      getUser<{ id?: string }>(),
+    ]);
+    if (user?.id) setCurrentUserId(user.id);
     if (!communityId) return;
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
     // Fetch on-duty gatekeeper
     setLoadingGK(true);
+    setIntercomDisabled(false);
     axios
       .get(`${config.backendUrl}/intercom/gatekeeper`, {
         params: { communityId },
@@ -95,7 +108,12 @@ export default function ResidentIntercom() {
         const gk = res.data?.gatekeeper ?? res.data;
         if (gk?.id && gk?.name) setGatekeeper(gk);
       })
-      .catch(() => setGatekeeper(null))
+      .catch((err) => {
+        setGatekeeper(null);
+        if (err?.response?.status === 403) {
+          setIntercomDisabled(true);
+        }
+      })
       .finally(() => setLoadingGK(false));
 
     // Fetch resident directory for R2R
@@ -129,14 +147,18 @@ export default function ResidentIntercom() {
 
   // Filter residents for R2R (exclude self)
   const filtered = useMemo(() => {
-    if (!query.trim()) return residents;
+    const others = currentUserId
+      ? residents.filter((r) => r.id !== currentUserId)
+      : residents;
+    if (!query.trim()) return others;
     const q = query.toLowerCase();
-    return residents.filter(
+    return others.filter(
       (r) =>
         r.name?.toLowerCase().includes(q) ||
-        String(r.unitNumber ?? r.unit?.number ?? "").includes(q),
+        String(r.unitNumber ?? r.unit?.number ?? "").includes(q) ||
+        (r.blockName ?? r.block?.name ?? "").toLowerCase().includes(q),
     );
-  }, [residents, query]);
+  }, [residents, query, currentUserId]);
 
   return (
     <View style={{ flex: 1, backgroundColor: bg }}>
@@ -242,7 +264,9 @@ export default function ResidentIntercom() {
                 </>
               ) : (
                 <Text style={{ fontSize: 14, color: muted }}>
-                  No gatekeeper available
+                  {intercomDisabled
+                    ? "e-Intercom is not enabled for your community"
+                    : "No gatekeeper available"}
                 </Text>
               )}
             </View>

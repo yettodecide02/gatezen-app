@@ -49,10 +49,10 @@ export default function PendingScreen() {
         router.replace("/auth/login");
         return;
       }
-      const res = await axios.get(`${config.backendUrl}/resident/profile`, {
+      const res = await axios.get(`${config.backendUrl}/auth/me`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      const fresh = res.data?.user ?? res.data;
+      const fresh = res.data?.data ?? res.data?.user ?? res.data;
       if (fresh && fresh.status !== "PENDING") {
         await setUser(fresh);
         if (fresh.role === "ADMIN") router.replace("/admin");

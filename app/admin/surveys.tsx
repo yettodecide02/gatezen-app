@@ -312,6 +312,10 @@ function CreateSurveyModal({
     let valid = true;
     if (!title.trim()) { setTitleErr("Survey title is required"); valid = false; } else setTitleErr("");
     if (!endDate) { valid = false; }
+    if (questions.some((q) => !q.question.trim())) {
+      setTitleErr("All survey questions must have text");
+      valid = false;
+    }
     if (!valid) return;
 
     // Clean up questions for backend
@@ -659,7 +663,7 @@ function CreateSurveyModal({
                 onPress={handleSubmit}
                 disabled={loading || !title.trim()}
               >
-                <Text style={styles.btnPrimaryText}>
+                <Text style={[styles.btnPrimaryText, { color: isDark ? "#11181C" : "#fff" }]}>
                   {loading ? "Creating..." : "Create Survey"}
                 </Text>
               </TouchableOpacity>
@@ -1092,7 +1096,7 @@ export default function AdminSurveys() {
       <CreateSurveyModal
         visible={showCreateModal}
         onClose={() => setShowCreateModal(false)}
-        onSubmit={(data) => createMutation.mutate(data)}
+        onSubmit={(data) => createMutation.mutateAsync(data)}
         theme={theme}
         textColor={textColor}
         tint={tint}

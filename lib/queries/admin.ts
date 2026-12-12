@@ -76,16 +76,12 @@ export async function fetchAdminBookings(
   token: string | null,
   communityId: string,
 ) {
-  try {
-    const res = await axios.get(`${BASE}/admin/bookings`, {
-      params: { communityId },
-      headers: authHeaders(token),
-    });
-    const raw = res.data?.bookings ?? res.data;
-    return Array.isArray(raw) ? raw : [];
-  } catch {
-    return [];
-  }
+  const res = await axios.get(`${BASE}/admin/bookings`, {
+    params: { communityId },
+    headers: authHeaders(token),
+  });
+  const raw = res.data?.bookings ?? res.data;
+  return Array.isArray(raw) ? raw : [];
 }
 
 export async function updateAdminBooking(
@@ -279,16 +275,12 @@ export async function fetchAdminParking(
   token: string | null,
   communityId: string,
 ) {
-  try {
-    const res = await axios.get(`${BASE}/admin/parking/spots`, {
-      params: { communityId },
-      headers: authHeaders(token),
-    });
-    const raw = res.data?.spots ?? res.data;
-    return Array.isArray(raw) ? raw : [];
-  } catch {
-    return [];
-  }
+  const res = await axios.get(`${BASE}/admin/parking/spots`, {
+    params: { communityId },
+    headers: authHeaders(token),
+  });
+  const raw = res.data?.spots ?? res.data;
+  return Array.isArray(raw) ? raw : [];
 }
 
 // ── Surveys ────────────────────────────────────────────────────

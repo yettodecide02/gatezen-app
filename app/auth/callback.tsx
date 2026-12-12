@@ -35,12 +35,10 @@ export default function AuthCallback() {
           return;
         }
 
-        const email = session.user.email;
-
         const backendUrl = config.backendUrl;
 
-        const response = await axios.get(`${backendUrl}/auth/existing-user`, {
-          params: { email },
+        const response = await axios.post(`${backendUrl}/auth/oauth-login`, {
+          accessToken: session.access_token,
         });
 
         if (response.data?.exists) {
@@ -62,7 +60,7 @@ export default function AuthCallback() {
           } else if (u?.role === "ADMIN") {
             router.replace("/admin");
           } else if (u?.role === "GATEKEEPER") {
-            router.replace("/gatekeeper");
+            router.replace("/gatekeeper/visitors");
           } else {
             router.replace("/(tabs)/home");
           }

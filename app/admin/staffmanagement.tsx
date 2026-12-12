@@ -203,7 +203,7 @@ export default function StaffManagement() {
         onConfirm={confirmDelete}
         onCancel={() => setDeleteConfirmId(null)}
         loading={deleteMutation.isPending}
-        confirmText="Remove"
+        confirmLabel="Remove"
         confirmColor="#EF4444"
       />
 
@@ -238,8 +238,8 @@ export default function StaffManagement() {
           onPress={() => setShowModal(true)}
           style={[styles.addBtn, { backgroundColor: tint }]}
         >
-          <Feather name="plus" size={16} color="#fff" />
-          <Text style={styles.addBtnText}>Add Staff</Text>
+          <Feather name="plus" size={16} color={isDark ? "#11181C" : "#fff"} />
+          <Text style={[styles.addBtnText, { color: isDark ? "#11181C" : "#fff" }]}>Add Staff</Text>
         </TouchableOpacity>
       </View>
 

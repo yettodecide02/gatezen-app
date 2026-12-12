@@ -133,14 +133,12 @@ function ResultBar({
 // --- Poll Card ---
 function PollCard({
   poll,
-  isAdmin,
   isDark,
   textColor,
   muted,
   tint,
   borderCol,
   onVote,
-  onDelete,
 }) {
   const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
   const [expanded, setExpanded] = useState(false);
@@ -156,7 +154,7 @@ function PollCard({
     ...(poll.candidates || []).map((c) => c.votes || 0),
     0,
   );
-  const showResults = isAdmin || hasVoted || st.label === "Closed";
+  const showResults = hasVoted || st.label === "Closed";
 
   return (
     <View
@@ -303,18 +301,7 @@ function PollCard({
 
         {/* Actions */}
         <View style={styles.pollActions}>
-          {isAdmin ? (
-            <TouchableOpacity
-              onPress={() => onDelete(poll.id)}
-              style={[
-                styles.deleteActionBtn,
-                { backgroundColor: "#FEE2E218", borderColor: "#FEE2E2" },
-              ]}
-            >
-              <Feather name="trash-2" size={14} color="#EF4444" />
-              <Text style={[styles.deleteActionText]}>Delete Poll</Text>
-            </TouchableOpacity>
-          ) : !hasVoted && isActive ? (
+          {!hasVoted && isActive ? (
             <TouchableOpacity
               onPress={() => onVote(poll)}
               style={[styles.voteBtn, { backgroundColor: tint }]}
@@ -876,7 +863,6 @@ export default function ElectionPolls() {
   const { user, token } = useAppContext();
   const queryClient = useQueryClient();
   const pollsKey = queryKeys.resident.electionPolls(user?.communityId ?? "");
-  const isAdmin = user?.role === "ADMIN";
 
   const {
     data: polls = [],
@@ -1027,15 +1013,6 @@ export default function ElectionPolls() {
             </Text>
           </View>
         </View>
-        {isAdmin && (
-          <TouchableOpacity
-            style={[styles.headerBtn, { backgroundColor: tint }]}
-            onPress={() => setShowCreateModal(true)}
-          >
-            <Feather name="plus" size={16} color="#ffffff" />
-            <Text style={styles.headerBtnText}>Create</Text>
-          </TouchableOpacity>
-        )}
       </View>
 
       <ScrollView
@@ -1194,17 +1171,6 @@ export default function ElectionPolls() {
                 <Text style={[styles.emptyText, { color: muted }]}>
                   No {activeTab} polls
                 </Text>
-                {isAdmin && activeTab === "active" && (
-                  <TouchableOpacity
-                    style={[styles.emptyCreateBtn, { backgroundColor: tint }]}
-                    onPress={() => setShowCreateModal(true)}
-                  >
-                    <Feather name="plus" size={14} color="#fff" />
-                    <Text style={styles.emptyCreateBtnText}>
-                      Create First Poll
-                    </Text>
-                  </TouchableOpacity>
-                )}
               </View>
             ) : (
               <View style={{ gap: 12 }}>
@@ -1212,7 +1178,6 @@ export default function ElectionPolls() {
                   <PollCard
                     key={p.id}
                     poll={p}
-                    isAdmin={isAdmin}
                     isDark={isDark}
                     textColor={textColor}
                     muted={muted}

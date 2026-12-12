@@ -30,8 +30,8 @@ import {
 } from "@/lib/queries/resident";
 
 const SPOT_TYPE_CFG = {
-  "2W": { label: "2-Wheeler", icon: "wind", color: "#10B981" },
-  "4W": { label: "4-Wheeler", icon: "truck", color: "#3B82F6" },
+  TWO_WHEELER: { label: "2-Wheeler", icon: "wind", color: "#10B981" },
+  FOUR_WHEELER: { label: "4-Wheeler", icon: "truck", color: "#3B82F6" },
   EV: { label: "EV", icon: "zap", color: "#8B5CF6" },
 };
 
@@ -42,8 +42,8 @@ function fmtDate(iso: string) {
     year: "numeric",
   });
 }
-function spotTypeCfg(t = "4W") {
-  return SPOT_TYPE_CFG[t] ?? SPOT_TYPE_CFG["4W"];
+function spotTypeCfg(t = "FOUR_WHEELER") {
+  return SPOT_TYPE_CFG[t] ?? SPOT_TYPE_CFG["FOUR_WHEELER"];
 }
 function isoDate(d: Date) {
   return d.toISOString().split("T")[0];

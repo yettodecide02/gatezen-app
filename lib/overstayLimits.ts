@@ -11,7 +11,7 @@
 //   GET /admin/community → res.data.data.overstayLimits
 //   Falls back to DEFAULT_OVERSTAY_LIMITS silently if not set yet
 
-import { getCommunityId, getToken, registerLogoutCallback } from "@/lib/auth";
+import { getToken, getUser, registerLogoutCallback } from "@/lib/auth";
 import { config } from "@/lib/config";
 import axios from "axios";
 
@@ -44,13 +44,18 @@ export async function fetchOverstayLimits(): Promise<OverstayLimits> {
   if (_memCache) return { ..._memCache };
 
   try {
-    const [token] = await Promise.all([getToken()]);
-    const res = await axios.get(`${config.backendUrl}/resident/overstay-limits`, {
+    const [token, user] = await Promise.all([getToken(), getUser()]);
+    const isAdmin = user?.role === "ADMIN";
+    const endpoint = isAdmin
+      ? `${config.backendUrl}/admin/overstay-settings`
+      : `${config.backendUrl}/resident/overstay-limits`;
+
+    const res = await axios.get(endpoint, {
       headers: { Authorization: `Bearer ${token}` },
     });
 
-    const data   = res.data?.data || res.data || {};
-    const limits = data.overstayLimits ?? null;
+    const data = res.data?.data || res.data || {};
+    const limits = isAdmin ? (res.data?.settings ?? null) : (data.overstayLimits ?? null);
 
     if (limits && typeof limits === "object" && Object.keys(limits).length > 0) {
       const merged = { ...DEFAULT_OVERSTAY_LIMITS, ...limits };
@@ -65,63 +70,17 @@ export async function fetchOverstayLimits(): Promise<OverstayLimits> {
 // ── Save limits ───────────────────────────────────────────────
 export async function saveOverstayLimits(limits: OverstayLimits): Promise<{ ok: boolean; error?: string }> {
   try {
-    const [token, communityId] = await Promise.all([getToken(), getCommunityId()]);
+    const token = await getToken();
     const headers = { Authorization: `Bearer ${token}` };
 
-    // Step 1: fetch existing community data
-    let communityName        = "";
-    let communityDescription = "";
-    let communityAddress     = "";
-    let facilitiesArray: any[] = [];
-
-    try {
-      const getRes = await axios.get(`${config.backendUrl}/admin/community`, {
-        headers,
-        params: { communityId },
-      });
-
-      if (getRes.data?.success && getRes.data?.data) {
-        const c = getRes.data.data;
-        communityName        = c.name        || "";
-        communityDescription = c.description || "";
-        communityAddress     = c.address     || "";
-
-        if (Array.isArray(c.facilities) && c.facilities.length > 0) {
-          facilitiesArray = c.facilities.map((f: any) => ({
-            facilityType:   f.facilityType,
-            enabled:        f.enabled,
-            quantity:       f.quantity,
-            maxCapacity:    f.maxCapacity,
-            isPaid:         f.isPaid,
-            price:          f.price         || 0,
-            priceType:      f.priceType     || "per_hour",
-            operatingHours: f.operatingHours|| "09:00-21:00",
-            rules:          f.rules         || "",
-          }));
-        }
-      }
-    } catch (fetchErr) {
-      console.warn("overstayLimits: could not fetch existing community data", fetchErr?.message);
-    }
-
-    // Step 2: POST merged payload
-    const payload = {
-      name:          communityName,
-      description:   communityDescription,
-      address:       communityAddress,
-      facilities:    facilitiesArray,
-      overstayLimits: limits,
-      communityId,
-    };
-
-    const res = await axios.post(
-      `${config.backendUrl}/admin/community`,
-      payload,
+    const res = await axios.patch(
+      `${config.backendUrl}/admin/overstay-settings`,
+      limits,
       { headers }
     );
 
-    if (res.data?.success) {
-      _memCache = { ...limits };
+    if (res.status === 200 && res.data?.settings) {
+      _memCache = { ...DEFAULT_OVERSTAY_LIMITS, ...res.data.settings };
       return { ok: true };
     }
 

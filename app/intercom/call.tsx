@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  BackHandler,
   Platform,
   Pressable,
   Text,
@@ -10,16 +11,19 @@ import {
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { Audio } from "expo-av";
+import * as Notifications from "expo-notifications";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 let mediaDevices: any = null;
 let RTCPeerConnection: any = null;
 let RTCSessionDescription: any = null;
+let RTCIceCandidate: any = null;
 try {
   const WebRTC = require("react-native-webrtc");
   mediaDevices = WebRTC.mediaDevices;
   RTCPeerConnection = WebRTC.RTCPeerConnection;
   RTCSessionDescription = WebRTC.RTCSessionDescription;
+  RTCIceCandidate = WebRTC.RTCIceCandidate;
 } catch {
   // Native module not available – calling features will be disabled
 }
@@ -34,25 +38,32 @@ try {
   // Not installed — speaker toggle falls back to expo-av on iOS only
 }
 
-import { useColorScheme } from "@/hooks/useColorScheme";
 import { useThemeColor } from "@/hooks/useThemeColor";
 import { getToken, getUser } from "@/lib/auth";
 import { config } from "@/lib/config";
 import {
   acceptCall,
   endCall,
-  generateCallId,
   initiateCall,
+  joinCallRoom,
   notifyCallCancelled,
   notifyCallReceiver,
   rejectCall,
+  sendIceCandidate,
   sendSdpAnswer,
   sendSdpOffer,
-  subscribeToUserChannel,
+  setActiveCallId,
+  subscribeBusyMissedCalls,
 } from "@/lib/intercom";
-import type { CallPayload, CallType, WebRTCPayload } from "@/lib/intercom";
+import type {
+  CallPayload,
+  CallRoomHandle,
+  CallType,
+  IceCandidatePayload,
+  WebRTCPayload,
+} from "@/lib/intercom";
 
-type CallMode = "outgoing" | "incoming" | "active" | "declined" | "ended";
+type CallMode = "outgoing" | "incoming" | "active" | "busy" | "declined" | "ended";
 
 const AVATAR_COLORS = [
   "#6366F1",
@@ -94,6 +105,12 @@ const CALL_TYPE_LABEL: Record<string, string> = {
 
 /** Ring timeout for outgoing calls (ms). */
 const RING_TIMEOUT_MS = 30_000;
+/** Safety ring timeout for incoming calls in case caller disconnects silently. */
+const INCOMING_TIMEOUT_MS = 35_000;
+/** Max age for an incoming push notification before treating it as expired. */
+const STALE_CALL_AGE_MS = 45_000;
+/** Max wait after Accept for WebRTC handshake/ICE before assuming caller left. */
+const CONNECT_TIMEOUT_MS = 12_000;
 
 function buildIceConfig() {
   const servers: RTCIceServer[] = [
@@ -104,7 +121,6 @@ function buildIceConfig() {
   const turnCred = config.turnCredential;
   if (turnUser && turnCred) {
     // Add all TURN variants (UDP, TCP, TLS) for maximum NAT traversal coverage.
-    // Without TCP/TLS fallbacks, calls fail on firewalls that block UDP.
     const urls: string[] = [];
     if (config.turnUrl) urls.push(config.turnUrl);
     if (config.turnUrlTcp) urls.push(config.turnUrlTcp);
@@ -117,25 +133,6 @@ function buildIceConfig() {
 }
 const STUN_CONFIG = buildIceConfig();
 
-/**
- * Wait until all ICE candidates have been gathered (iceGatheringState ===
- * "complete"). The null sentinel from onicecandidate signals completion.
- * Falls back after 5 seconds so a stalled gather never blocks the call.
- */
-async function waitForIceGathering(pc: RTCPeerConnection): Promise<void> {
-  if (pc.iceGatheringState === "complete") return;
-  return new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, 5000);
-    pc.addEventListener("icecandidate", function onIce({ candidate }) {
-      if (candidate === null) {
-        clearTimeout(timer);
-        pc.removeEventListener("icecandidate", onIce);
-        resolve();
-      }
-    });
-  });
-}
-
 export default function CallScreen() {
   const params = useLocalSearchParams<{
     mode: "outgoing" | "incoming";
@@ -145,10 +142,11 @@ export default function CallScreen() {
     peerName: string;
     peerUnit?: string;
     peerBlock?: string;
+    sentAt?: string;
+    autoAccept?: string;
   }>();
 
   const insets = useSafeAreaInsets();
-  const colorScheme = useColorScheme();
   const tint = useThemeColor({}, "tint");
 
   const [callMode, setCallMode] = useState<CallMode>(
@@ -156,35 +154,127 @@ export default function CallScreen() {
   );
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [duration, setDuration] = useState(0);
+  const [mediaConnected, setMediaConnected] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [isSpeaker, setIsSpeaker] = useState(false);
   const [accepting, setAccepting] = useState(false);
+  const [audioError, setAudioError] = useState<string | null>(null);
+  const [busyMissedNotice, setBusyMissedNotice] = useState<string | null>(null);
 
+  const currentUserRef = useRef<any>(null);
+  const callModeRef = useRef<CallMode>(callMode);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const ringTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const incomingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const connectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const exitTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const initiatedRef = useRef(false);
-  const pcRef = useRef<RTCPeerConnection | null>(null);
-  const localStreamRef = useRef(null);
-  const ringRef = useRef<any>(null);
-  const prewarmedOfferRef = useRef<{ type: string; sdp: string } | null>(null);
-  const iceGatheredRef = useRef(false);
+  const acceptedRef = useRef(false);
+  const autoAcceptedRef = useRef(false);
+  const navigatedAwayRef = useRef(false);
 
-  // ── Helpers ──────────────────────────────────────────────────────────────
+  const roomRef = useRef<CallRoomHandle | null>(null);
+  const pcRef = useRef<RTCPeerConnection | null>(null);
+  const localStreamRef = useRef<any>(null);
+  const ringRef = useRef<any>(null);
+  const ringingActiveRef = useRef(false);
+
+  const prewarmPromiseRef = useRef<Promise<void> | null>(null);
+  const audioReadyRef = useRef(false);
+  const canSendIceRef = useRef(false);
+  const localIceQueueRef = useRef<any[]>([]);
+  const hasRemoteDescRef = useRef(false);
+  const pendingRemoteIceRef = useRef<any[]>([]);
+  const pendingOfferRef = useRef<any>(null);
+
+  useEffect(() => {
+    callModeRef.current = callMode;
+    if (callMode === "outgoing" || callMode === "incoming" || callMode === "active") {
+      setActiveCallId(params.callId ?? null);
+    } else {
+      setActiveCallId(null);
+    }
+  }, [callMode, params.callId]);
+
+  useEffect(() => {
+    return () => {
+      setActiveCallId(null);
+    };
+  }, []);
+
+  useEffect(() => {
+    let noticeTimer: ReturnType<typeof setTimeout> | null = null;
+    const unsub = subscribeBusyMissedCalls((callerName) => {
+      setBusyMissedNotice(`Missed call from ${callerName}`);
+      if (noticeTimer) clearTimeout(noticeTimer);
+      noticeTimer = setTimeout(() => setBusyMissedNotice(null), 4000);
+    });
+    return () => {
+      unsub();
+      if (noticeTimer) clearTimeout(noticeTimer);
+    };
+  }, []);
+
+  // ── Navigation / Cleanup helpers ─────────────────────────────────────────
+  const closeCallScreen = useCallback(() => {
+    if (navigatedAwayRef.current) return;
+    navigatedAwayRef.current = true;
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      const role = currentUserRef.current?.role;
+      if (role === "ADMIN") router.replace("/admin");
+      else if (role === "GATEKEEPER") router.replace("/gatekeeper/visitors");
+      else router.replace("/(tabs)/home");
+    }
+  }, []);
+
+  const clearTimeouts = useCallback(() => {
+    if (ringTimeoutRef.current) {
+      clearTimeout(ringTimeoutRef.current);
+      ringTimeoutRef.current = null;
+    }
+    if (incomingTimeoutRef.current) {
+      clearTimeout(incomingTimeoutRef.current);
+      incomingTimeoutRef.current = null;
+    }
+    if (connectTimeoutRef.current) {
+      clearTimeout(connectTimeoutRef.current);
+      connectTimeoutRef.current = null;
+    }
+    if (exitTimeoutRef.current) {
+      clearTimeout(exitTimeoutRef.current);
+      exitTimeoutRef.current = null;
+    }
+  }, []);
+
+  const scheduleCloseCallScreen = useCallback(
+    (delayMs: number) => {
+      if (exitTimeoutRef.current) clearTimeout(exitTimeoutRef.current);
+      exitTimeoutRef.current = setTimeout(() => {
+        exitTimeoutRef.current = null;
+        closeCallScreen();
+      }, delayMs);
+    },
+    [closeCallScreen],
+  );
+
   const buildPayload = useCallback((): CallPayload => {
     const isOutgoing = params.mode === "outgoing";
+    const u = currentUserRef.current ?? currentUser;
     return {
       callId: params.callId,
       callType: params.callType as CallType,
-      callerId: isOutgoing ? (currentUser?.id ?? "") : params.peerId,
-      callerName: isOutgoing ? (currentUser?.name ?? "") : params.peerName,
+      callerId: isOutgoing ? (u?.id ?? "") : params.peerId,
+      callerName: isOutgoing ? (u?.name ?? "") : params.peerName,
       callerUnit: isOutgoing
-        ? (currentUser?.unitNumber ?? currentUser?.unit?.number ?? "")
+        ? (u?.unitNumber ?? u?.unit?.number ?? "")
         : (params.peerUnit ?? ""),
       callerBlock: isOutgoing
-        ? (currentUser?.blockName ?? currentUser?.block?.name ?? "")
+        ? (u?.blockName ?? u?.block?.name ?? "")
         : (params.peerBlock ?? ""),
-      receiverId: isOutgoing ? params.peerId : (currentUser?.id ?? ""),
-      receiverName: isOutgoing ? params.peerName : (currentUser?.name ?? ""),
+      receiverId: isOutgoing ? params.peerId : (u?.id ?? ""),
+      receiverName: isOutgoing ? params.peerName : (u?.name ?? ""),
     };
   }, [currentUser, params]);
 
@@ -200,57 +290,199 @@ export default function CallScreen() {
     }
   }, []);
 
+  // ── Ringtone & Vibration ──────────────────────────────────────────────────
+  const stopRing = useCallback(async () => {
+    ringingActiveRef.current = false;
+    Vibration.cancel();
+    if (InCallManager) {
+      try {
+        InCallManager.stopRingback();
+      } catch {}
+      try {
+        InCallManager.stopRingtone();
+      } catch {}
+    }
+    const sound = ringRef.current;
+    ringRef.current = null;
+    if (!sound) return;
+    try {
+      await sound.stopAsync();
+      await sound.unloadAsync();
+    } catch {}
+  }, []);
+
+  const startRing = useCallback(async (mode: CallMode) => {
+    ringingActiveRef.current = true;
+
+    if (mode === "outgoing") {
+      if (InCallManager) {
+        try {
+          InCallManager.startRingback("_DTMF_");
+        } catch {}
+      }
+      return;
+    }
+
+    if (mode === "incoming") {
+      // Always vibrate in a continuous loop until answered, declined, or cancelled
+      Vibration.vibrate([0, 800, 600], true);
+
+      // Play the bundled ring.mp3 via expo-av on both platforms for reliable
+      // speaker output, regardless of Android OEM ringtone URI quirks.
+      if (!ringRef.current) {
+        try {
+          if (Platform.OS === "ios") {
+            await Audio.setAudioModeAsync({
+              playsInSilentModeIOS: true,
+              allowsRecordingIOS: false,
+            });
+          }
+          const { sound } = await Audio.Sound.createAsync(
+            require("../../assets/sounds/ring.mp3"),
+            { isLooping: true, volume: 1.0 },
+          );
+          if (!ringingActiveRef.current) {
+            await sound.stopAsync().catch(() => {});
+            await sound.unloadAsync().catch(() => {});
+            return;
+          }
+          ringRef.current = sound;
+          await sound.playAsync();
+          return;
+        } catch (err) {
+          console.warn("[Intercom] expo-av ringtone failed, trying fallback:", err);
+        }
+      }
+
+      if (InCallManager && ringingActiveRef.current) {
+        try {
+          InCallManager.startRingtone("_DEFAULT_");
+        } catch {}
+      }
+    }
+  }, []);
+
   // ── WebRTC helpers ────────────────────────────────────────────────────────
+  const cleanupWebRTC = useCallback(() => {
+    audioReadyRef.current = false;
+    canSendIceRef.current = false;
+    hasRemoteDescRef.current = false;
+    localIceQueueRef.current = [];
+    pendingRemoteIceRef.current = [];
+    pendingOfferRef.current = null;
+    prewarmPromiseRef.current = null;
+
+    if (InCallManager) {
+      try {
+        InCallManager.stop();
+      } catch {}
+    }
+    if (localStreamRef.current) {
+      localStreamRef.current.getTracks().forEach((t: any) => t.stop());
+      localStreamRef.current = null;
+    }
+    if (pcRef.current) {
+      pcRef.current.close();
+      pcRef.current = null;
+    }
+  }, []);
+
+  const flushLocalIceCandidates = useCallback(() => {
+    canSendIceRef.current = true;
+    const queued = localIceQueueRef.current.splice(0);
+    if (!queued.length || !roomRef.current) return;
+    for (const candidate of queued) {
+      sendIceCandidate(
+        params.peerId,
+        { callId: params.callId, candidate },
+        roomRef.current,
+      ).catch(() => {});
+    }
+  }, [params.callId, params.peerId]);
+
+  const flushPendingRemoteIce = useCallback(async (pc: any) => {
+    hasRemoteDescRef.current = true;
+    const queued = pendingRemoteIceRef.current.splice(0);
+    if (!queued.length || !RTCIceCandidate) return;
+    for (const c of queued) {
+      try {
+        await pc.addIceCandidate(new RTCIceCandidate(c));
+      } catch (err) {
+        console.warn("[Intercom] addIceCandidate (queued) failed:", err);
+      }
+    }
+  }, []);
+
   const setupPeerConnection = useCallback(() => {
     if (!RTCPeerConnection) return null;
     const pc = new RTCPeerConnection(STUN_CONFIG);
     pcRef.current = pc;
+    canSendIceRef.current = false;
+    hasRemoteDescRef.current = false;
+    localIceQueueRef.current = [];
+    pendingRemoteIceRef.current = [];
 
-    // Handle remote audio tracks — without this the other party's audio is
-    // received by the peer connection but never routed to the device speaker.
     pc.ontrack = (event: any) => {
       console.log("[Intercom] Remote track received:", event.track?.kind);
     };
 
-    // Monitor ICE connection state — end the call gracefully on failure.
+    pc.onicecandidate = ({ candidate }: any) => {
+      if (!candidate) return;
+      const serialized =
+        typeof candidate.toJSON === "function"
+          ? candidate.toJSON()
+          : {
+              candidate: candidate.candidate,
+              sdpMid: candidate.sdpMid,
+              sdpMLineIndex: candidate.sdpMLineIndex,
+            };
+      if (canSendIceRef.current && roomRef.current) {
+        sendIceCandidate(
+          params.peerId,
+          { callId: params.callId, candidate: serialized },
+          roomRef.current,
+        ).catch(() => {});
+      } else {
+        localIceQueueRef.current.push(serialized);
+      }
+    };
+
     pc.oniceconnectionstatechange = () => {
       const state = pc.iceConnectionState;
       console.log("[Intercom] ICE connection state:", state);
-      if (state === "failed") {
+      if (state === "connected" || state === "completed") {
+        if (connectTimeoutRef.current) {
+          clearTimeout(connectTimeoutRef.current);
+          connectTimeoutRef.current = null;
+        }
+        setMediaConnected(true);
+        startTimer();
+      } else if (state === "failed") {
         console.warn(
           "[Intercom] ICE failed — check TURN credentials or network. Ending call.",
         );
-        // Inline cleanup avoids stale-closure issues with cleanupWebRTC.
-        if (localStreamRef.current) {
-          localStreamRef.current.getTracks().forEach((t: any) => t.stop());
-          localStreamRef.current = null;
-        }
-        pcRef.current?.close();
-        pcRef.current = null;
+        clearTimeouts();
+        stopTimer();
+        cleanupWebRTC();
         setCallMode("ended");
-        setTimeout(() => router.back(), 2500);
+        scheduleCloseCallScreen(2000);
       }
     };
 
     return pc;
-  }, []);
+  }, [cleanupWebRTC, clearTimeouts, params.callId, params.peerId, scheduleCloseCallScreen, startTimer, stopTimer]);
 
   const startAudio = useCallback(async () => {
     if (!mediaDevices) return;
     try {
       // iOS: needs explicit audio session for mic + silent-mode playback.
-      // Android: react-native-webrtc owns AudioManager (MODE_IN_COMMUNICATION
-      // + audio focus). Calling setAudioModeAsync on Android BEFORE WebRTC
-      // initializes overrides that setup and silently breaks both mic recording
-      // and remote audio playback. So we skip it entirely on Android.
+      // Android: react-native-webrtc + InCallManager own AudioManager (MODE_IN_COMMUNICATION).
       if (Platform.OS === "ios") {
         await Audio.setAudioModeAsync({
           allowsRecordingIOS: true,
           playsInSilentModeIOS: true,
         });
       }
-      // Start InCallManager so the OS routes audio through the earpiece /
-      // speaker correctly and applies echo cancellation on both platforms.
       if (InCallManager) {
         try {
           InCallManager.start({ media: "audio" });
@@ -264,120 +496,94 @@ export default function CallScreen() {
       localStreamRef.current = stream;
       const pc = pcRef.current;
       if (pc) {
-        stream.getAudioTracks().forEach((track) => pc.addTrack(track, stream));
+        stream.getAudioTracks().forEach((track: any) => pc.addTrack(track, stream));
       }
+      audioReadyRef.current = true;
     } catch (err) {
       console.error(
         "[Intercom] startAudio failed (mic denied or hw error):",
         err,
       );
+      setAudioError("Microphone access denied — check app permissions");
+      audioReadyRef.current = true; // allow SDP answer to proceed even without mic
     }
   }, []);
 
-  const cleanupWebRTC = useCallback(() => {
-    prewarmedOfferRef.current = null;
-    iceGatheredRef.current = false;
-    if (InCallManager) {
+  const processSdpOffer = useCallback(
+    async (pc: any, sdp: { type: string; sdp: string }) => {
+      if (!pc || !sdp || !RTCSessionDescription) return;
       try {
-        InCallManager.stop();
-      } catch {}
-    }
-    if (localStreamRef.current) {
-      localStreamRef.current.getTracks().forEach((t) => t.stop());
-      localStreamRef.current = null;
-    }
-    if (pcRef.current) {
-      pcRef.current.close();
-      pcRef.current = null;
-    }
-  }, []);
-
-  // mode: "outgoing" → caller ringback tone; "incoming" → device ringtone
-  const startRing = useCallback(async (mode: CallMode) => {
-    // ── Tier 1: InCallManager (available after  expo run:android / expo run:ios) ──
-    if (InCallManager) {
-      try {
-        if (mode === "outgoing") {
-          InCallManager.startRingback("_DTMF_");
-        } else {
-          InCallManager.startRingtone("_DEFAULT_");
-        }
-        return;
-      } catch {}
-    }
-
-    // ── Tier 2: JS-only fallback — works without any native rebuild ──────────
-    if (mode === "incoming") {
-      // Android: content://settings/system/ringtone resolves to the user's
-      // current default ringtone.  ExoPlayer (used by expo-av) supports
-      // content:// URIs, so this plays the real ringtone without native code.
-      if (Platform.OS === "android") {
-        try {
-          if (ringRef.current) return;
-          await Audio.setAudioModeAsync({
-            allowsRecordingIOS: false,
-            playsInSilentModeIOS: false,
-            staysActiveInBackground: true,
-            shouldDuckAndroid: false,
-            playThroughEarpieceAndroid: false,
-          });
-          const { sound } = await Audio.Sound.createAsync(
-            { uri: "content://settings/system/ringtone" },
-            { isLooping: true, volume: 1.0 },
-          );
-          ringRef.current = sound;
-          await sound.playAsync();
-          return;
-        } catch {
-          // Content URI failed — fall through to vibration.
-        }
-        // Vibration-only ring as last resort.
-        Vibration.vibrate([0, 800, 600], true);
-        return;
-      }
-
-      // iOS: try the bundled ring.mp3 (replace the stub with a real file to enable).
-      try {
-        if (ringRef.current) return;
-        await Audio.setAudioModeAsync({
-          playsInSilentModeIOS: true,
-          allowsRecordingIOS: false,
-        });
-        const { sound } = await Audio.Sound.createAsync(
-          require("../../assets/sounds/ring.mp3"),
-          { isLooping: true, volume: 1.0 },
+        await pc.setRemoteDescription(new RTCSessionDescription(sdp));
+        await flushPendingRemoteIce(pc);
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        await sendSdpAnswer(
+          params.peerId,
+          {
+            callId: params.callId,
+            sdp: {
+              type: pc.localDescription.type,
+              sdp: pc.localDescription.sdp,
+            },
+          },
+          roomRef.current,
         );
-        ringRef.current = sound;
-        await sound.playAsync();
-      } catch {
-        // ring.mp3 is still a stub — no audio until InCallManager is linked
-        // or a real file is dropped into assets/sounds/ring.mp3.
+        flushLocalIceCandidates();
+      } catch (err) {
+        console.error("[Intercom] SDP answer failed:", err);
       }
-    }
-    // outgoing: no vibration — caller knows they placed the call.
-  }, []);
+    },
+    [flushLocalIceCandidates, flushPendingRemoteIce, params.callId, params.peerId],
+  );
 
-  const stopRing = useCallback(async () => {
-    if (InCallManager) {
-      try {
-        InCallManager.stopRingback();
-      } catch {}
-      try {
-        InCallManager.stopRingtone();
-      } catch {}
+  const startConnectWatchdog = useCallback(() => {
+    if (connectTimeoutRef.current) clearTimeout(connectTimeoutRef.current);
+    connectTimeoutRef.current = setTimeout(() => {
+      if (
+        pcRef.current &&
+        (pcRef.current.iceConnectionState === "connected" ||
+          pcRef.current.iceConnectionState === "completed")
+      ) {
+        return;
+      }
+      console.warn("[Intercom] Connection watchdog expired — ending call.");
+      stopRing();
+      stopTimer();
+      cleanupWebRTC();
+      setCallMode("ended");
+      scheduleCloseCallScreen(2000);
+    }, CONNECT_TIMEOUT_MS);
+  }, [cleanupWebRTC, scheduleCloseCallScreen, stopRing, stopTimer]);
+
+  // ── Clear incoming call tray notification on mount ───────────────────────
+  useEffect(() => {
+    if (params.mode === "incoming") {
+      Notifications.dismissAllNotificationsAsync().catch(() => {});
     }
-    Vibration.cancel();
-    if (!ringRef.current) return;
-    try {
-      await ringRef.current.stopAsync();
-      await ringRef.current.unloadAsync();
-    } catch {}
-    ringRef.current = null;
-  }, []);
+  }, [params.mode]);
+
+  // ── Guard stale incoming calls (e.g. tapped old notification) ────────────
+  useEffect(() => {
+    if (params.mode !== "incoming" || !params.sentAt) return;
+    const sentAtMs = Number(params.sentAt);
+    if (sentAtMs > 0 && Date.now() - sentAtMs > STALE_CALL_AGE_MS) {
+      stopRing();
+      setCallMode("ended");
+      scheduleCloseCallScreen(1200);
+      return () => clearTimeout(exitTimeoutRef.current as any);
+    }
+  }, [params.mode, params.sentAt, scheduleCloseCallScreen, stopRing]);
 
   // ── Ring while waiting (outgoing / incoming) ─────────────────────────────
   useEffect(() => {
     if (callMode === "outgoing" || callMode === "incoming") {
+      // Do not ring if the incoming call notification is already stale
+      if (callMode === "incoming" && params.sentAt) {
+        const sentAtMs = Number(params.sentAt);
+        if (sentAtMs > 0 && Date.now() - sentAtMs > STALE_CALL_AGE_MS) {
+          return;
+        }
+      }
       startRing(callMode);
     } else {
       stopRing();
@@ -390,74 +596,152 @@ export default function CallScreen() {
 
   // ── Load current user ─────────────────────────────────────────────────────
   useEffect(() => {
-    getUser().then(setCurrentUser);
-  }, []);
+    getUser().then((u: any) => {
+      if (!u?.id) {
+        stopRing();
+        router.replace("/auth/login");
+        return;
+      }
+      currentUserRef.current = u;
+      setCurrentUser(u);
+    });
+  }, [stopRing]);
 
-  // ── Subscribe to own channel for call state changes ───────────────────────
+  // ── Join persistent call signaling room ──────────────────────────────────
   useEffect(() => {
-    if (!currentUser?.id) return;
-    // Channel is already scoped to this specific callId — no extra filter needed.
-    const unsub = subscribeToUserChannel(
-      currentUser.id,
-      params.callId,
-      (type, p) => {
-        if (type === "call:accepted") {
-          if (ringTimeoutRef.current) {
-            clearTimeout(ringTimeoutRef.current);
-            ringTimeoutRef.current = null;
-          }
-          setCallMode("active");
-          startTimer();
-          Vibration.vibrate(50);
-        } else if (type === "call:rejected") {
-          setCallMode("declined");
-          stopTimer();
-          setTimeout(() => router.back(), 2500);
-        } else if (type === "call:ended") {
-          cleanupWebRTC();
-          setCallMode("ended");
-          stopTimer();
-          setTimeout(() => router.back(), 2500);
-        } else if (type === "call:sdp_offer") {
-          // Receiver: apply the caller's SDP offer and respond with an answer
-          const wp = p as any as WebRTCPayload;
-          if (!pcRef.current || !wp.sdp || !RTCSessionDescription) return;
-          const pc = pcRef.current;
+    if (!currentUser?.id || !params.callId) return;
+
+    const handleEvent = (type: string, p: any) => {
+      if (type === "call:accepted") {
+        clearTimeouts();
+        stopRing();
+        setCallMode("active");
+        Vibration.vibrate(50);
+        startConnectWatchdog();
+
+        if (params.mode === "outgoing") {
           (async () => {
             try {
-              await pc.setRemoteDescription(new RTCSessionDescription(wp.sdp));
-              const answer = await pc.createAnswer();
-              await pc.setLocalDescription(answer);
-              await waitForIceGathering(pc);
-              await sendSdpAnswer(params.peerId, {
-                callId: params.callId,
-                sdp: {
-                  type: pc.localDescription.type,
-                  sdp: pc.localDescription.sdp,
+              if (prewarmPromiseRef.current) {
+                await prewarmPromiseRef.current;
+              }
+              let pc = pcRef.current;
+              if (!pc) {
+                pc = setupPeerConnection();
+                await startAudio();
+                if (!pc) return;
+                const offer = await pc.createOffer({
+                  offerToReceiveAudio: true,
+                });
+                await pc.setLocalDescription(offer);
+              }
+              if (!pc.localDescription) return;
+              await sendSdpOffer(
+                params.peerId,
+                {
+                  callId: params.callId,
+                  sdp: {
+                    type: pc.localDescription.type,
+                    sdp: pc.localDescription.sdp,
+                  },
                 },
-              });
+                roomRef.current,
+              );
+              flushLocalIceCandidates();
             } catch (err) {
-              console.error("[Intercom] SDP answer failed:", err);
+              console.error("[Intercom] SDP offer send failed:", err);
             }
           })();
-        } else if (type === "call:sdp_answer") {
-          // Caller: complete the WebRTC handshake with the receiver's SDP answer
-          const wp = p as any as WebRTCPayload;
-          if (!pcRef.current || !wp.sdp || !RTCSessionDescription) return;
-          pcRef.current
-            .setRemoteDescription(new RTCSessionDescription(wp.sdp))
-            .catch((err) =>
-              console.error("[Intercom] setRemoteDescription failed:", err),
-            );
         }
-      },
-    );
-    return () => {
-      unsub();
-      stopTimer();
-      cleanupWebRTC();
+      } else if (type === "call:busy") {
+        clearTimeouts();
+        stopRing();
+        stopTimer();
+        cleanupWebRTC();
+        setCallMode("busy");
+        scheduleCloseCallScreen(2200);
+      } else if (type === "call:rejected") {
+        clearTimeouts();
+        stopRing();
+        stopTimer();
+        cleanupWebRTC();
+        setCallMode("declined");
+        scheduleCloseCallScreen(2000);
+      } else if (type === "call:ended") {
+        clearTimeouts();
+        stopRing();
+        stopTimer();
+        cleanupWebRTC();
+        setCallMode("ended");
+        scheduleCloseCallScreen(2000);
+      } else if (type === "call:sdp_offer") {
+        const wp = p as WebRTCPayload;
+        if (!wp?.sdp) return;
+        if (pcRef.current && audioReadyRef.current) {
+          processSdpOffer(pcRef.current, wp.sdp);
+        } else {
+          pendingOfferRef.current = wp.sdp;
+        }
+      } else if (type === "call:sdp_answer") {
+        const wp = p as WebRTCPayload;
+        if (!pcRef.current || !wp?.sdp || !RTCSessionDescription) return;
+        const pc = pcRef.current;
+        (async () => {
+          try {
+            await pc.setRemoteDescription(new RTCSessionDescription(wp.sdp));
+            await flushPendingRemoteIce(pc);
+          } catch (err) {
+            console.error("[Intercom] setRemoteDescription (answer) failed:", err);
+          }
+        })();
+      } else if (type === "call:ice_candidate") {
+        const ic = p as IceCandidatePayload;
+        if (!ic?.candidate) return;
+        if (hasRemoteDescRef.current && pcRef.current && RTCIceCandidate) {
+          pcRef.current
+            .addIceCandidate(new RTCIceCandidate(ic.candidate))
+            .catch((err: any) =>
+              console.warn("[Intercom] addIceCandidate failed:", err),
+            );
+        } else {
+          pendingRemoteIceRef.current.push(ic.candidate);
+        }
+      }
     };
-  }, [currentUser?.id]);
+
+    const room = joinCallRoom(params.callId, currentUser.id, handleEvent);
+    roomRef.current = room;
+
+    return () => {
+      clearTimeouts();
+      stopTimer();
+      stopRing();
+      cleanupWebRTC();
+      room.leave();
+      roomRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser?.id, params.callId]);
+
+  // ── Incoming safety timeout ──────────────────────────────────────────────
+  useEffect(() => {
+    if (params.mode !== "incoming") return;
+    incomingTimeoutRef.current = setTimeout(() => {
+      if (callModeRef.current === "incoming") {
+        stopRing();
+        cleanupWebRTC();
+        setCallMode("ended");
+        scheduleCloseCallScreen(1500);
+      }
+    }, INCOMING_TIMEOUT_MS);
+
+    return () => {
+      if (incomingTimeoutRef.current) {
+        clearTimeout(incomingTimeoutRef.current);
+        incomingTimeoutRef.current = null;
+      }
+    };
+  }, [cleanupWebRTC, params.mode, scheduleCloseCallScreen, stopRing]);
 
   // ── Initiate outgoing call once user is loaded ────────────────────────────
   useEffect(() => {
@@ -465,158 +749,172 @@ export default function CallScreen() {
       return;
     initiatedRef.current = true;
     const payload = buildPayload();
-    // Initiate Supabase realtime broadcast (primary delivery) and push
-    // notification (background/killed fallback) concurrently.
-    // Only navigate back if the realtime broadcast itself fails — the push
-    // notification is best-effort and failures are non-fatal.
+
     initiateCall(payload).catch((err) => {
       console.error("[Intercom] initiateCall failed:", err);
-      router.back();
+      closeCallScreen();
     });
     getToken().then((token) => notifyCallReceiver(payload, token));
 
-    // Pre-warm the WebRTC peer connection while waiting for the receiver to
-    // pick up. ICE gathering runs in background so the offer is ready
-    // instantly when the call is accepted — cuts the ~10 s audio delay.
-    (async () => {
+    // Pre-warm peer connection + mic + SDP offer while ringing; Trickle ICE
+    // candidates accumulate in localIceQueueRef so accept -> offer is instant.
+    prewarmPromiseRef.current = (async () => {
       try {
-        setupPeerConnection();
+        const pc = setupPeerConnection();
         await startAudio();
-        const pc = pcRef.current;
         if (!pc) return;
         const offer = await pc.createOffer({ offerToReceiveAudio: true });
         await pc.setLocalDescription(offer);
-        waitForIceGathering(pc).then(() => {
-          iceGatheredRef.current = true;
-          if (pc.localDescription) {
-            prewarmedOfferRef.current = {
-              type: pc.localDescription.type,
-              sdp: pc.localDescription.sdp,
-            };
-          }
-        });
       } catch (err) {
         console.warn("[Intercom] Pre-warm failed (non-fatal):", err);
       }
     })();
 
-    // Auto-cancel if no answer within RING_TIMEOUT_MS
     ringTimeoutRef.current = setTimeout(async () => {
       cleanupWebRTC();
       const token = await getToken().catch(() => null);
       if (token) notifyCallCancelled(payload, token).catch(() => {});
       try {
-        await endCall(params.peerId, payload);
+        await endCall(params.peerId, payload, roomRef.current);
       } catch {}
-      router.back();
+      closeCallScreen();
     }, RING_TIMEOUT_MS);
 
     return () => {
       if (ringTimeoutRef.current) clearTimeout(ringTimeoutRef.current);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser?.id]);
 
   // ── Actions ───────────────────────────────────────────────────────────────
-  const handleAccept = async () => {
+  const handleAccept = useCallback(async () => {
+    if (accepting || acceptedRef.current) return;
+    acceptedRef.current = true;
     setAccepting(true);
+    clearTimeouts();
     try {
-      // Setup WebRTC peer connection and acquire mic BEFORE signalling
-      // acceptance, so pcRef is ready when the caller's SDP offer arrives.
-      setupPeerConnection();
-      await startAudio();
-      await acceptCall(buildPayload());
+      // Stop ringtone & vibration BEFORE starting WebRTC / InCallManager audio
+      await stopRing();
+
+      const pc = setupPeerConnection();
+      // Acquire microphone & send call:accepted concurrently to shave setup latency
+      await Promise.all([
+        startAudio(),
+        acceptCall(buildPayload(), roomRef.current),
+      ]);
+
+      // Bail out if the caller ended the call while audio setup was in progress
+      if (
+        callModeRef.current === "ended" ||
+        callModeRef.current === "declined" ||
+        !pcRef.current
+      ) {
+        return;
+      }
+
       setCallMode("active");
-      startTimer();
       Vibration.vibrate(50);
+      startConnectWatchdog();
+
+      if (pendingOfferRef.current && pc) {
+        const offer = pendingOfferRef.current;
+        pendingOfferRef.current = null;
+        await processSdpOffer(pc, offer);
+      }
     } catch (err) {
       console.error("[Intercom] handleAccept failed:", err);
       cleanupWebRTC();
-      // Tell the caller the call failed so they don't keep waiting.
       try {
-        await rejectCall(buildPayload());
+        await rejectCall(buildPayload(), roomRef.current);
       } catch {}
-      router.back();
+      closeCallScreen();
     } finally {
       setAccepting(false);
     }
-  };
+  }, [
+    accepting,
+    buildPayload,
+    cleanupWebRTC,
+    clearTimeouts,
+    closeCallScreen,
+    processSdpOffer,
+    setupPeerConnection,
+    startAudio,
+    startConnectWatchdog,
+    stopRing,
+  ]);
 
-  const handleDecline = async () => {
+  // Auto-accept when launched directly via notification "Answer" action button
+  useEffect(() => {
+    if (
+      params.mode === "incoming" &&
+      params.autoAccept === "1" &&
+      currentUser?.id &&
+      !autoAcceptedRef.current
+    ) {
+      autoAcceptedRef.current = true;
+      handleAccept();
+    }
+  }, [currentUser?.id, handleAccept, params.autoAccept, params.mode]);
+
+  const handleDecline = useCallback(async () => {
+    clearTimeouts();
+    await stopRing();
     cleanupWebRTC();
     try {
-      await rejectCall(buildPayload());
+      await rejectCall(buildPayload(), roomRef.current);
     } catch {}
-    router.back();
-  };
+    closeCallScreen();
+  }, [buildPayload, cleanupWebRTC, clearTimeouts, closeCallScreen, stopRing]);
 
-  const handleEnd = async () => {
+  const handleEnd = useCallback(async () => {
+    clearTimeouts();
+    await stopRing();
     stopTimer();
     cleanupWebRTC();
-    if (ringTimeoutRef.current) {
-      clearTimeout(ringTimeoutRef.current);
-      ringTimeoutRef.current = null;
-    }
     const payload = buildPayload();
-    // If caller cancels while still ringing, push-notify the receiver so
-    // they can dismiss the incoming-call notification from the tray.
-    if (callMode === "outgoing") {
+    if (callModeRef.current === "outgoing") {
       getToken()
         .then((token) => notifyCallCancelled(payload, token))
         .catch(() => {});
     }
     try {
-      await endCall(params.peerId, payload);
+      await endCall(params.peerId, payload, roomRef.current);
     } catch {}
-    router.back();
-  };
+    closeCallScreen();
+  }, [
+    buildPayload,
+    cleanupWebRTC,
+    clearTimeouts,
+    closeCallScreen,
+    params.peerId,
+    stopRing,
+    stopTimer,
+  ]);
 
-  // ── Caller: send SDP offer once the call becomes active ──────────────────
-  // Uses the pre-warmed peer connection/ICE candidates from the outgoing call
-  // initiation phase, so the offer is ready almost immediately.
+  // Ensure Android hardware back button cleanly ends/declines the call
   useEffect(() => {
-    if (callMode !== "active" || params.mode !== "outgoing") return;
-    (async () => {
-      try {
-        const pc = pcRef.current;
-        if (!pc) {
-          // Pre-warm didn't succeed — set up a fresh connection.
-          setupPeerConnection();
-          await startAudio();
-          const freshPc = pcRef.current;
-          if (!freshPc) return;
-          const freshOffer = await freshPc.createOffer({
-            offerToReceiveAudio: true,
-          });
-          await freshPc.setLocalDescription(freshOffer);
-          await waitForIceGathering(freshPc);
-          await sendSdpOffer(params.peerId, {
-            callId: params.callId,
-            sdp: {
-              type: freshPc.localDescription.type,
-              sdp: freshPc.localDescription.sdp,
-            },
-          });
-          return;
-        }
-        // Wait for ICE gathering to finish if it hasn't yet (usually already done).
-        if (!iceGatheredRef.current) {
-          await waitForIceGathering(pc);
-        }
-        await sendSdpOffer(params.peerId, {
-          callId: params.callId,
-          sdp: { type: pc.localDescription.type, sdp: pc.localDescription.sdp },
-        });
-      } catch (err) {
-        console.error("[Intercom] SDP offer failed:", err);
+    if (Platform.OS !== "android") return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (callModeRef.current === "incoming") {
+        handleDecline();
+      } else if (
+        callModeRef.current === "outgoing" ||
+        callModeRef.current === "active"
+      ) {
+        handleEnd();
+      } else {
+        closeCallScreen();
       }
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [callMode]);
+      return true;
+    });
+    return () => sub.remove();
+  }, [closeCallScreen, handleDecline, handleEnd]);
 
   // ── Mute: toggle local audio track enabled state & hardware mute ──────────
   useEffect(() => {
     if (localStreamRef.current) {
-      localStreamRef.current.getAudioTracks().forEach((track) => {
+      localStreamRef.current.getAudioTracks().forEach((track: any) => {
         track.enabled = !isMuted;
       });
     }
@@ -627,14 +925,13 @@ export default function CallScreen() {
     }
   }, [isMuted]);
 
-  // ── Speaker: route audio output between earpiece and loudspeaker ──────────
-  // InCallManager handles both platforms properly.
-  // Fallback to expo-av on iOS if InCallManager is not installed.
+  // ── Speaker: route audio output between earpiece/headset and loudspeaker ──
   useEffect(() => {
     if (callMode !== "active") return;
     if (InCallManager) {
       try {
         InCallManager.setSpeakerphoneOn(isSpeaker);
+        InCallManager.setForceSpeakerphoneOn(isSpeaker ? true : null);
       } catch {}
     } else if (Platform.OS === "ios") {
       Audio.setAudioModeAsync({
@@ -654,8 +951,8 @@ export default function CallScreen() {
     .filter(Boolean)
     .join(" · ");
 
-  // ── Terminal state overlay (declined / ended) ─────────────────────────────
-  if (callMode === "declined" || callMode === "ended") {
+  // ── Terminal state overlay (busy / declined / ended) ──────────────────────
+  if (callMode === "busy" || callMode === "declined" || callMode === "ended") {
     return (
       <View
         style={{
@@ -672,16 +969,29 @@ export default function CallScreen() {
             width: 80,
             height: 80,
             borderRadius: 40,
-            backgroundColor: "#EF444420",
+            backgroundColor: callMode === "busy" ? "#F59E0B20" : "#EF444420",
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          <Feather name="phone-missed" size={34} color="#EF4444" />
+          <Feather
+            name="phone-missed"
+            size={34}
+            color={callMode === "busy" ? "#F59E0B" : "#EF4444"}
+          />
         </View>
         <Text style={{ fontSize: 22, fontWeight: "700", color: "#fff" }}>
-          {callMode === "declined" ? "Call Declined" : "Call Ended"}
+          {callMode === "busy"
+            ? "Line Busy"
+            : callMode === "declined"
+              ? "Call Declined"
+              : "Call Ended"}
         </Text>
+        {callMode === "busy" && (
+          <Text style={{ fontSize: 14, color: "#94A3B8", textAlign: "center" }}>
+            User is on another call
+          </Text>
+        )}
         {callMode === "ended" && duration > 0 && (
           <Text style={{ fontSize: 14, color: "#94A3B8" }}>
             Duration {fmtDuration(duration)}
@@ -703,7 +1013,7 @@ export default function CallScreen() {
       }}
     >
       {/* Call type badge */}
-      <View style={{ alignItems: "center", marginBottom: 4 }}>
+      <View style={{ alignItems: "center", marginBottom: 4, gap: 8 }}>
         <View
           style={{
             paddingHorizontal: 14,
@@ -723,6 +1033,26 @@ export default function CallScreen() {
             {CALL_TYPE_LABEL[params.callType] ?? "INTERCOM"}
           </Text>
         </View>
+        {!!busyMissedNotice && (
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 6,
+              paddingHorizontal: 12,
+              paddingVertical: 6,
+              borderRadius: 16,
+              backgroundColor: "rgba(245, 158, 11, 0.16)",
+              borderWidth: 1,
+              borderColor: "rgba(245, 158, 11, 0.35)",
+            }}
+          >
+            <Feather name="phone-incoming" size={12} color="#F59E0B" />
+            <Text style={{ fontSize: 12, fontWeight: "600", color: "#FBBF24" }}>
+              {busyMissedNotice}
+            </Text>
+          </View>
+        )}
       </View>
 
       {/* Center — avatar, name, status */}
@@ -744,7 +1074,8 @@ export default function CallScreen() {
             alignItems: "center",
             justifyContent: "center",
             borderWidth: 2,
-            borderColor: callMode === "active" ? "#10B981" : aColor + "55",
+            borderColor:
+              callMode === "active" && mediaConnected ? "#10B981" : aColor + "55",
           }}
         >
           <Text style={{ fontSize: 38, fontWeight: "800", color: aColor }}>
@@ -773,7 +1104,8 @@ export default function CallScreen() {
             style={{
               fontSize: 16,
               fontWeight: callMode === "active" ? "700" : "400",
-              color: callMode === "active" ? "#10B981" : "#94A3B8",
+              color:
+                callMode === "active" && mediaConnected ? "#10B981" : "#94A3B8",
               marginTop: 6,
             }}
           >
@@ -781,8 +1113,23 @@ export default function CallScreen() {
               ? "Calling…"
               : callMode === "incoming"
                 ? "Incoming Call"
-                : fmtDuration(duration)}
+                : mediaConnected
+                  ? fmtDuration(duration)
+                  : "Connecting audio…"}
           </Text>
+
+          {!!audioError && (
+            <Text
+              style={{
+                fontSize: 12,
+                color: "#F59E0B",
+                marginTop: 4,
+                textAlign: "center",
+              }}
+            >
+              {audioError}
+            </Text>
+          )}
         </View>
       </View>
 

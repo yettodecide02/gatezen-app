@@ -121,7 +121,7 @@ const QUICK_LINKS = [
   },
   {
     key: "parking",
-    featureKey: "PARKING_RENTAL",
+    featureKey: "RENT_A_PARKING",
     title: "Rent Parking",
     subtitle: "Book a spot",
     icon: "map-pin",

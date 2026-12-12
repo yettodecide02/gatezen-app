@@ -94,13 +94,11 @@ function timeAgo(d) {
 // --- Notice Card ---
 function NoticeCard({
   notice,
-  isAdmin,
   isDark,
   textColor,
   muted,
   borderCol,
   cardBg,
-  onDelete,
 }) {
   const [expanded, setExpanded] = useState(false);
   const cfg = getCat(notice.category);
@@ -171,14 +169,6 @@ function NoticeCard({
             ) : null}
           </View>
         </View>
-        {isAdmin && (
-          <TouchableOpacity
-            onPress={() => onDelete(notice.id)}
-            style={[styles.delBtn, { borderColor: "#FEE2E2" }]}
-          >
-            <Feather name="trash-2" size={13} color="#EF4444" />
-          </TouchableOpacity>
-        )}
       </View>
       <Text
         style={[styles.noticeContent, { color: muted }]}
@@ -503,7 +493,6 @@ export default function NoticeBoard() {
   const noticeBoardKey = queryKeys.resident.noticeBoard(
     user?.communityId ?? "",
   );
-  const isAdmin = user?.role === "ADMIN";
 
   const {
     data: rawNotices = [],
@@ -614,15 +603,6 @@ export default function NoticeBoard() {
             </Text>
           </View>
         </View>
-        {isAdmin && (
-          <TouchableOpacity
-            style={[styles.headerBtn, { backgroundColor: tint }]}
-            onPress={() => setShowPostModal(true)}
-          >
-            <Feather name="plus" size={16} color="#ffffff" />
-            <Text style={styles.headerBtnText}>Post</Text>
-          </TouchableOpacity>
-        )}
       </View>
 
       {/* Category filter tabs */}
@@ -704,17 +684,6 @@ export default function NoticeBoard() {
                 Total Notices
               </Text>
             </View>
-            {isAdmin && (
-              <TouchableOpacity
-                style={[styles.newBtnInline, { backgroundColor: tint + "15" }]}
-                onPress={() => setShowPostModal(true)}
-              >
-                <Feather name="plus" size={14} color={tint} />
-                <Text style={[styles.newBtnInlineText, { color: tint }]}>
-                  New
-                </Text>
-              </TouchableOpacity>
-            )}
           </View>
 
           <View style={styles.sectionRow}>
@@ -751,17 +720,6 @@ export default function NoticeBoard() {
                   ? "No notices have been posted."
                   : `No ${getCat(activeFilter).label.toLowerCase()} notices found.`}
               </Text>
-              {isAdmin && activeFilter === "ALL" && (
-                <TouchableOpacity
-                  style={[styles.emptyCreateBtn, { backgroundColor: tint }]}
-                  onPress={() => setShowPostModal(true)}
-                >
-                  <Feather name="plus" size={14} color="#ffffff" />
-                  <Text style={styles.emptyCreateBtnText}>
-                    Post First Notice
-                  </Text>
-                </TouchableOpacity>
-              )}
             </View>
           ) : (
             <View style={{ gap: 10 }}>
@@ -769,13 +727,11 @@ export default function NoticeBoard() {
                 <NoticeCard
                   key={n.id}
                   notice={n}
-                  isAdmin={isAdmin}
                   isDark={isDark}
                   textColor={textColor}
                   muted={muted}
                   borderCol={borderCol}
                   cardBg={cardBg}
-                  onDelete={(id) => setDeleteConfirmId(id)}
                 />
               ))}
             </View>

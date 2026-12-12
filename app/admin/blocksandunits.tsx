@@ -241,7 +241,7 @@ export default function BlocksAndUnits() {
         onConfirm={confirmDeleteBlock}
         onCancel={() => setDeleteBlockId(null)}
         loading={deleteBlockMutation.isPending}
-        confirmText="Delete"
+        confirmLabel="Delete"
         confirmColor="#EF4444"
       />
       <ConfirmModal
@@ -251,7 +251,7 @@ export default function BlocksAndUnits() {
         onConfirm={confirmDeleteUnit}
         onCancel={() => setDeleteUnitId(null)}
         loading={deleteUnitMutation.isPending}
-        confirmText="Delete"
+        confirmLabel="Delete"
         confirmColor="#EF4444"
       />
 

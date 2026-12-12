@@ -313,7 +313,7 @@ export default function ResidentOverstayAlert() {
 
   const today = todayStr();
   const [fy, fm, fd] = today.split("-").map(Number);
-  const fromISO = new Date(fy, fm - 1, fd, 0, 0, 0).toISOString();
+  const fromISO = new Date(fy, fm - 1, fd - 7, 0, 0, 0).toISOString();
   const toISO = new Date(fy, fm - 1, fd, 23, 59, 59).toISOString();
 
   const {
@@ -393,7 +393,7 @@ export default function ResidentOverstayAlert() {
           </View>
         </View>
         <TouchableOpacity
-          onPress={handleRefresh}
+          onPress={() => refetch()}
           style={[
             styles.refreshBtn,
             { backgroundColor: cardBg, borderColor: borderCol },

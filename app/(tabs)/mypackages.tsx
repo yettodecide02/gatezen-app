@@ -136,7 +136,7 @@ export default function MyPackages() {
             </View>
           </View>
           <Pressable
-            onPress={load}
+            onPress={() => load()}
             disabled={loading}
             style={{
               width: 36,
@@ -258,7 +258,7 @@ export default function MyPackages() {
               </Text>
             </Pressable>
             <Pressable
-              onPress={load}
+              onPress={() => load()}
               style={{
                 paddingHorizontal: 14,
                 paddingVertical: 10,

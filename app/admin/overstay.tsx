@@ -294,7 +294,13 @@ export default function AdminOverstayAlert() {
   const { toast, showSuccess, showError, hideToast } = useToast();
   const { user, token } = useAppContext();
 
-  const today = new Date().toISOString().split("T")[0];
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const fmtLocal = (d: Date) =>
+    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const today = fmtLocal(now);
+  const weekAgo = new Date(now.getTime() - 7 * 86400000);
+  const fromDate = fmtLocal(weekAgo);
 
   const {
     data: visitors = [],
@@ -304,14 +310,14 @@ export default function AdminOverstayAlert() {
   } = useQuery({
     queryKey: queryKeys.admin.visitorLogByDate(
       user?.communityId ?? "",
-      today,
+      fromDate,
       today,
     ),
     queryFn: () =>
       fetchAdminVisitorLogByDate(
         token,
         user!.communityId as string,
-        today,
+        fromDate,
         today,
       ),
     enabled: !!user?.communityId,
@@ -330,9 +336,24 @@ export default function AdminOverstayAlert() {
     fetchOverstayLimits().then((data) => setLimits(data));
   }, []);
 
-  const handleDismiss = (id) => {
+  const handleDismiss = async (id) => {
     setDismissed((prev) => new Set([...prev, id]));
-    showSuccess("Alert dismissed");
+    try {
+      await axios.post(
+        `${config.backendUrl}/admin/overstay/${id}/dismiss`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      showSuccess("Alert dismissed");
+      refetch();
+    } catch {
+      setDismissed((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+      showError("Failed to dismiss alert");
+    }
   };
 
   // ── Computed ────────────────────────────────────────────────

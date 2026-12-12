@@ -449,26 +449,22 @@ export async function fetchResidentParkingAll(
   userId: string,
 ) {
   const headers = authHeaders(token);
-  try {
-    const [spotsRes, bookingsRes] = await Promise.all([
-      axios.get(`${BASE}/resident/parking/spots`, {
-        params: { communityId },
-        headers,
-      }),
-      axios.get(`${BASE}/resident/parking/bookings`, {
-        params: { communityId, userId },
-        headers,
-      }),
-    ]);
-    const spots = spotsRes.data?.spots ?? spotsRes.data ?? [];
-    const bookings = bookingsRes.data?.bookings ?? bookingsRes.data ?? [];
-    return {
-      spots: Array.isArray(spots) ? spots : [],
-      bookings: Array.isArray(bookings) ? bookings : [],
-    };
-  } catch {
-    return { spots: [], bookings: [] };
-  }
+  const [spotsRes, bookingsRes] = await Promise.all([
+    axios.get(`${BASE}/resident/parking/spots`, {
+      params: { communityId },
+      headers,
+    }),
+    axios.get(`${BASE}/resident/parking/bookings`, {
+      params: { communityId, userId },
+      headers,
+    }),
+  ]);
+  const spots = spotsRes.data?.spots ?? spotsRes.data ?? [];
+  const bookings = bookingsRes.data?.bookings ?? bookingsRes.data ?? [];
+  return {
+    spots: Array.isArray(spots) ? spots : [],
+    bookings: Array.isArray(bookings) ? bookings : [],
+  };
 }
 
 export async function bookResidentParkingSpot(

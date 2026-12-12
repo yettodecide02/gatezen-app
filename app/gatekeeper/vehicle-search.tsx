@@ -393,7 +393,7 @@ export default function VehicleSearch() {
       enabledFeatures.length > 0 &&
       !enabledFeatures.includes("VEHICLE_SEARCH")
     ) {
-      router.replace("/gatekeeper");
+      router.replace("/gatekeeper/visitors");
     }
   }, [enabledFeatures]);
 

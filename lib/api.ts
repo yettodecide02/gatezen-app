@@ -21,7 +21,9 @@ export function setupAxiosInterceptors() {
   _interceptorId = axios.interceptors.response.use(
     (response) => response,
     async (error) => {
-      if (error?.response?.status === 401) {
+      const url: string = error?.config?.url ?? '';
+      const isAuthEndpoint = url.includes('/auth/login') || url.includes('/auth/oauth-login');
+      if (error?.response?.status === 401 && !isAuthEndpoint) {
         await logout();
         // Replace the current route so the user cannot go back
         router.replace('/auth/login');

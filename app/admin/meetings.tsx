@@ -182,7 +182,7 @@ export default function AdminMeetings() {
     setRsvpMeetingId(id);
     setRsvpLoading(true);
     try {
-      const res = await axios.get(`${config.backendUrl}/meetings/${id}/rsvps`, {
+      const res = await axios.get(`${config.backendUrl}/admin/meetings/${id}/rsvps`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       const raw = res.data?.rsvps ?? res.data ?? [];
@@ -256,8 +256,8 @@ export default function AdminMeetings() {
             paddingVertical: 9,
           }}
         >
-          <Feather name="plus" size={16} color="#fff" />
-          <Text style={{ fontSize: 13, fontWeight: "700", color: "#fff" }}>
+          <Feather name="plus" size={16} color={isDark ? "#11181C" : "#fff"} />
+          <Text style={{ fontSize: 13, fontWeight: "700", color: isDark ? "#11181C" : "#fff" }}>
             New
           </Text>
         </Pressable>

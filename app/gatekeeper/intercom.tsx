@@ -83,17 +83,25 @@ export default function GatekeeperIntercom() {
   const handleRefresh = () => refetch();
 
   const filtered = useMemo(() => {
-    if (!query.trim()) return residents;
+    const others = user?.id
+      ? residents.filter((r) => r.id !== user.id)
+      : residents;
+    if (!query.trim()) return others;
     const q = query.toLowerCase();
-    return residents.filter(
+    return others.filter(
       (r) =>
         r.name?.toLowerCase().includes(q) ||
         String(r.unitNumber ?? r.unit?.number ?? "").includes(q) ||
         (r.blockName ?? r.block?.name ?? "").toLowerCase().includes(q),
     );
-  }, [residents, query]);
+  }, [residents, query, user?.id]);
 
+  const lastTapRef = React.useRef(0);
   const handleCall = (resident: any) => {
+    if (!resident?.id) return;
+    const now = Date.now();
+    if (now - lastTapRef.current < 800) return;
+    lastTapRef.current = now;
     const unit = resident.unitNumber ?? resident.unit?.number ?? "";
     const block = resident.blockName ?? resident.block?.name ?? "";
     router.push({

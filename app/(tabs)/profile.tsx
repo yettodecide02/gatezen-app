@@ -443,11 +443,11 @@ export default function Profile() {
         visible={showLogoutConfirm}
         title="Logout"
         message="Are you sure you want to log out?"
-        confirmText={loggingOut ? "Logging out…" : "Logout"}
-        cancelText="Cancel"
+        confirmLabel={loggingOut ? "Logging out…" : "Logout"}
+        cancelLabel="Cancel"
         onConfirm={confirmLogout}
         onCancel={() => setShowLogoutConfirm(false)}
-        confirmStyle="danger"
+        confirmColor="#EF4444"
       />
       <Toast {...toast} onHide={hideToast} />
     </View>

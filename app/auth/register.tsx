@@ -17,7 +17,7 @@ import {
 import { Feather } from "@expo/vector-icons";
 import axios from "axios";
 import { router } from "expo-router";
-import { isAuthed, setToken, setUser } from "@/lib/auth";
+import { getUser, isAuthed, setToken, setUser } from "@/lib/auth";
 import { useAppContext } from "@/contexts/AppContext";
 import GoogleSignin from "@/components/GoogleSignin";
 import Toast from "@/components/Toast";
@@ -72,7 +72,14 @@ export default function RegisterScreen() {
 
   useEffect(() => {
     (async () => {
-      if (await isAuthed()) router.replace("/(tabs)/home");
+      if (await isAuthed()) {
+        const u = await getUser<{ status?: string; role?: string }>();
+        if (u?.status === "PENDING") router.replace("/auth/pending");
+        else if (u?.role === "ADMIN") router.replace("/admin");
+        else if (u?.role === "GATEKEEPER")
+          router.replace("/gatekeeper/visitors");
+        else router.replace("/(tabs)/home");
+      }
     })();
     fetchCommunities();
   }, []);

@@ -27,6 +27,10 @@ export default ({ config }) => ({
       permissions: [
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO",
+        "android.permission.WAKE_LOCK",
+        "android.permission.USE_FULL_SCREEN_INTENT",
+        "android.permission.VIBRATE",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
       ],
       package: "com.cgate.app",
       googleServicesFile: "./google-services.json",
@@ -38,6 +42,7 @@ export default ({ config }) => ({
     },
     plugins: [
       "./plugins/withWebRTCFix",
+      "./plugins/withIntercomCallNotifications",
       "expo-router",
       [
         "expo-splash-screen",
@@ -62,7 +67,7 @@ export default ({ config }) => ({
         {
           icon: "./assets/images/icon.png",
           color: "#6366F1",
-          sounds: [],
+          sounds: ["./assets/sounds/ring.mp3"],
         },
       ],
       [

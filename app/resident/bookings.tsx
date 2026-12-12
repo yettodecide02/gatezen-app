@@ -1028,10 +1028,10 @@ export default function BookingsScreen() {
               })}
             >
               {submitting ? (
-                <ActivityIndicator color="#fff" size="small" />
+                <ActivityIndicator color={isDark ? "#11181C" : "#fff"} size="small" />
               ) : (
                 <Text
-                  style={{ fontSize: 15, fontWeight: "700", color: "#fff" }}
+                  style={{ fontSize: 15, fontWeight: "700", color: isDark ? "#11181C" : "#fff" }}
                 >
                   Confirm Booking
                 </Text>

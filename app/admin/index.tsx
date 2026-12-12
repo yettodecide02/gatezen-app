@@ -694,7 +694,7 @@ export default function AdminDashboard() {
                       theme={theme}
                     />
                   )}
-                  {enabledFeatures.includes("PARKING_RENTAL") && (
+                  {enabledFeatures.includes("RENT_A_PARKING") && (
                     <ActionTile
                       icon="map-pin"
                       label="Parking"
@@ -722,7 +722,7 @@ export default function AdminDashboard() {
               "SURVEYS",
               "ELECTION_POLLS",
               "VEHICLE_MANAGEMENT",
-              "PARKING_RENTAL",
+              "RENT_A_PARKING",
               "MEETING_ALIGNMENT",
             ].some((f) => enabledFeatures.includes(f)) && (
               <TouchableOpacity
@@ -738,7 +738,7 @@ export default function AdminDashboard() {
                 <Text style={[styles.expandActionsBtnText, { color: muted }]}>
                   {showAllActions
                     ? "Show less"
-                    : `Show ${["NOTICE_BOARD", "SURVEYS", "ELECTION_POLLS", "VEHICLE_MANAGEMENT", "PARKING_RENTAL", "MEETING_ALIGNMENT"].filter((f) => enabledFeatures.includes(f)).length} more`}
+                    : `Show ${["NOTICE_BOARD", "SURVEYS", "ELECTION_POLLS", "VEHICLE_MANAGEMENT", "RENT_A_PARKING", "MEETING_ALIGNMENT"].filter((f) => enabledFeatures.includes(f)).length} more`}
                 </Text>
                 <Feather
                   name={showAllActions ? "chevron-up" : "chevron-down"}

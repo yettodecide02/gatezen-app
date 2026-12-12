@@ -673,7 +673,7 @@ function CreatePollModal({
                 onPress={handleSubmit}
                 disabled={loading || !title.trim()}
               >
-                <Text style={styles.btnPrimaryText}>
+                <Text style={[styles.btnPrimaryText, { color: theme === "dark" ? "#11181C" : "#fff" }]}>
                   {loading ? "Creating..." : "Create Poll"}
                 </Text>
               </TouchableOpacity>
@@ -1108,7 +1108,7 @@ export default function AdminElectionPolls() {
       <CreatePollModal
         visible={showCreateModal}
         onClose={() => setShowCreateModal(false)}
-        onSubmit={(data) => createMutation.mutate(data)}
+        onSubmit={(data) => createMutation.mutateAsync(data)}
         theme={theme}
         textColor={textColor}
         tint={tint}

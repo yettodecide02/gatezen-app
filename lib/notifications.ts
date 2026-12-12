@@ -11,30 +11,75 @@ import { config } from "@/lib/config";
  */
 export function configureNotificationHandler() {
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: true,
-      shouldShowList: true,
-      shouldPlaySound: true,
-      shouldSetBadge: true,
-    }),
+    handleNotification: async (notification) => {
+      const data = notification.request.content.data as
+        | Record<string, string>
+        | undefined;
+      if (
+        data?.type === "INTERCOM_CALL" ||
+        data?.type === "INTERCOM_CALL_CANCELLED"
+      ) {
+        return {
+          shouldShowBanner: false,
+          shouldShowList: false,
+          shouldPlaySound: false,
+          shouldSetBadge: false,
+        };
+      }
+      return {
+        shouldShowBanner: true,
+        shouldShowList: true,
+        shouldPlaySound: true,
+        shouldSetBadge: true,
+      };
+    },
   });
 }
 
 /**
- * Create the Android notification channel used for all CGate notifications.
- * Call this unconditionally at app startup — before any JWT is available —
- * so the channel exists before any notification can arrive.
+ * Create the Android notification channels used for CGate notifications
+ * (standard channel + high-priority incoming-call ringtone channel) and
+ * register interactive call categories.
  * Safe to call multiple times; Android's setNotificationChannelAsync is idempotent.
  */
 export async function createNotificationChannel(): Promise<void> {
-  if (Platform.OS !== "android") return;
-  await Notifications.setNotificationChannelAsync("default", {
-    name: "CGate",
-    importance: Notifications.AndroidImportance.MAX,
-    vibrationPattern: [0, 250, 250, 250],
-    lightColor: "#6366F1",
-    sound: "default",
-  });
+  if (Platform.OS === "android") {
+    await Notifications.setNotificationChannelAsync("default", {
+      name: "CGate",
+      importance: Notifications.AndroidImportance.MAX,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: "#6366F1",
+      sound: "default",
+    });
+
+    await Notifications.setNotificationChannelAsync("intercom_calls", {
+      name: "Incoming Intercom Calls",
+      importance: Notifications.AndroidImportance.MAX,
+      vibrationPattern: [0, 800, 500, 800, 500, 800, 500, 800],
+      enableVibrate: true,
+      lightColor: "#10B981",
+      sound: "ring.mp3",
+      bypassDnd: true,
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+      audioAttributes: {
+        usage: Notifications.AndroidAudioUsage.NOTIFICATION_RINGTONE,
+        contentType: Notifications.AndroidAudioContentType.SONIFICATION,
+      },
+    });
+  }
+
+  await Notifications.setNotificationCategoryAsync("INTERCOM_CALL", [
+    {
+      identifier: "ANSWER",
+      buttonTitle: "Answer",
+      options: { opensAppToForeground: true },
+    },
+    {
+      identifier: "DECLINE",
+      buttonTitle: "Decline",
+      options: { opensAppToForeground: false, isDestructive: true },
+    },
+  ]).catch(() => {});
 }
 
 /**

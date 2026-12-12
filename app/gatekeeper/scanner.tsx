@@ -318,7 +318,7 @@ export default function GatekeeperScanner() {
                 </Text>
                 <Text style={{ fontSize: 12, color: muted }}>
                   {visitor.visitorType || "Guest"}
-                  {visitor.phone ? ` · ${visitor.phone}` : ""}
+                  {(visitor.contact || visitor.phone) ? ` · ${visitor.contact || visitor.phone}` : ""}
                 </Text>
               </View>
               <View
@@ -337,7 +337,7 @@ export default function GatekeeperScanner() {
               </View>
             </View>
 
-            {visitor.unit && (
+            {(visitor.unitNumber || visitor.unit) && (
               <View
                 style={{
                   flexDirection: "row",
@@ -348,9 +348,9 @@ export default function GatekeeperScanner() {
               >
                 <Feather name="map-pin" size={12} color={muted} />
                 <Text style={{ fontSize: 12, color: muted }}>
-                  Unit {visitor.unit?.number || visitor.unit}{" "}
-                  {visitor.block
-                    ? `· Block ${visitor.block?.name || visitor.block}`
+                  Unit {visitor.unitNumber || visitor.unit?.number || visitor.unit}{" "}
+                  {(visitor.blockName || visitor.block)
+                    ? `· Block ${visitor.blockName || visitor.block?.name || visitor.block}`
                     : ""}
                 </Text>
               </View>

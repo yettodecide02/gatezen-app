@@ -51,8 +51,13 @@ function aggregateAnswers(questions, responses) {
   }
   for (const r of responses) {
     if (!r.answers) continue;
-    const answersObj =
-      typeof r.answers === "string" ? JSON.parse(r.answers) : r.answers;
+    let answersObj: Record<string, any> = {};
+    try {
+      answersObj =
+        typeof r.answers === "string" ? JSON.parse(r.answers) : r.answers;
+    } catch {
+      continue;
+    }
     for (const [qId, ans] of Object.entries(answersObj)) {
       if (map[qId])
         map[qId].answers.push({
@@ -379,11 +384,17 @@ function ResidentCard({
   tint,
   cardBg,
 }) {
-  const answersObj = response.answers
-    ? typeof response.answers === "string"
-      ? JSON.parse(response.answers)
-      : response.answers
-    : {};
+  let answersObj: Record<string, any> = {};
+  if (response.answers) {
+    try {
+      answersObj =
+        typeof response.answers === "string"
+          ? JSON.parse(response.answers)
+          : response.answers;
+    } catch {
+      answersObj = {};
+    }
+  }
   const name = response.user?.name || "Anonymous";
   const unit = response.user?.unit;
   const unitLabel = unit
@@ -722,9 +733,9 @@ export default function SurveyResults() {
                   color: "#6366F1",
                 },
                 {
-                  icon: "percent",
-                  label: "Completion",
-                  value: `${responseCount > 0 ? "100" : "0"}%`,
+                  icon: "users",
+                  label: "Responses",
+                  value: `${responseCount}`,
                   color: "#10B981",
                 },
               ].map((s, i) => (

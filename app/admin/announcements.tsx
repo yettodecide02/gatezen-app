@@ -554,7 +554,13 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
     borderBottomWidth: 1,
   },
-  headerLeft: { flexDirection: "row", alignItems: "center", gap: 12 },
+  headerLeft: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
   backBtn: {
     width: 36,
     height: 36,
@@ -666,10 +672,14 @@ const styles = StyleSheet.create({
   annContent: { fontSize: 13, lineHeight: 20 },
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.55)",
+    backgroundColor: "rgba(2,6,23,0.58)",
     justifyContent: "flex-end",
+    alignItems: "center",
   },
   sheet: {
+    width: "100%",
+    maxWidth: 540,
+    maxHeight: "88%",
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingBottom: 24,

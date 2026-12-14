@@ -89,7 +89,11 @@ function ResidentRow({ resident, theme, textColor, muted, tint, borderCol }) {
               ]}
             >
               <Feather name="home" size={9} color={muted} />
-              <Text style={[styles.metaChipText, { color: muted }]}>
+              <Text
+                style={[styles.metaChipText, { color: muted }]}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+              >
                 {[block ? `Block ${block}` : null, unit ? `Unit ${unit}` : null]
                   .filter(Boolean)
                   .join(" · ")}
@@ -117,7 +121,7 @@ function ResidentRow({ resident, theme, textColor, muted, tint, borderCol }) {
 
       {/* Call button + phone number */}
       {phone ? (
-        <View style={{ alignItems: "center", gap: 4 }}>
+        <View style={{ alignItems: "center", gap: 4, flexShrink: 0, maxWidth: 96 }}>
           <TouchableOpacity
             onPress={() => Linking.openURL(`tel:${phone}`)}
             style={[
@@ -127,7 +131,11 @@ function ResidentRow({ resident, theme, textColor, muted, tint, borderCol }) {
           >
             <Feather name="phone" size={14} color="#10B981" />
           </TouchableOpacity>
-          <Text style={{ fontSize: 10, color: "#10B981", fontWeight: "600" }}>
+          <Text
+            style={{ fontSize: 10, color: "#10B981", fontWeight: "600" }}
+            numberOfLines={1}
+            ellipsizeMode="tail"
+          >
             {phone}
           </Text>
         </View>
@@ -421,7 +429,13 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
     borderBottomWidth: 1,
   },
-  headerLeft: { flexDirection: "row", alignItems: "center", gap: 12 },
+  headerLeft: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
   backBtn: {
     width: 36,
     height: 36,
@@ -494,7 +508,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   resAvatarText: { fontSize: 14, fontWeight: "700" },
-  resInfo: { flex: 1, gap: 4 },
+  resInfo: { flex: 1, minWidth: 0, gap: 4 },
   resName: { fontSize: 14, fontWeight: "600" },
   resMeta: { flexDirection: "row", flexWrap: "wrap", gap: 5 },
   metaChip: {
@@ -504,8 +518,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: 6,
+    maxWidth: "100%",
   },
-  metaChipText: { fontSize: 10, fontWeight: "500" },
+  metaChipText: { fontSize: 10, fontWeight: "500", flexShrink: 1 },
   callBtn: {
     width: 34,
     height: 34,

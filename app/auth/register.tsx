@@ -1,30 +1,32 @@
 ﻿// @ts-nocheck
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
+  FlatList,
   Image,
   KeyboardAvoidingView,
+  Modal,
   Platform,
+  Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
-  ScrollView,
-  ActivityIndicator,
-  Modal,
-  FlatList,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import axios from "axios";
 import { router } from "expo-router";
-import { getUser, isAuthed, setToken, setUser } from "@/lib/auth";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { getUser, isAuthed, logout, setToken, setUser } from "@/lib/auth";
 import { useAppContext } from "@/contexts/AppContext";
 import GoogleSignin from "@/components/GoogleSignin";
 import Toast from "@/components/Toast";
 import FormField from "@/components/FormField";
 import LoadingButton from "@/components/LoadingButton";
-import { useThemeColor } from "@/hooks/useThemeColor";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import { useThemeColors } from "@/hooks/useThemeColors";
+import { useResponsive } from "@/hooks/useResponsive";
 import { useToast } from "@/hooks/useToast";
 import { config } from "@/lib/config";
 
@@ -56,24 +58,33 @@ export default function RegisterScreen() {
   const emailRef = useRef<TextInput>(null);
   const passwordRef = useRef<TextInput>(null);
 
+  const insets = useSafeAreaInsets();
   const { toast, showError, showSuccess, hideToast } = useToast();
   const { refreshUser } = useAppContext();
-  const theme = useColorScheme() ?? "light";
-  const bg = useThemeColor({}, "background");
-  const textColor = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
-  const iconColor = useThemeColor({}, "icon");
-  const isDark = theme === "dark";
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.07)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
-  const fieldBg = isDark ? "#111111" : "#F8FAFC";
-  const btnTextColor = isDark ? "#11181C" : "#ffffff";
+  const {
+    bg,
+    cardBg,
+    fieldBg,
+    text,
+    muted,
+    tint,
+    tintText,
+    iconColor,
+    borderCol,
+    btnTextColor,
+    cardShadow,
+  } = useThemeColors();
+  const { isCompact, authMaxWidth, modalMaxWidth, horizontalPadding } =
+    useResponsive();
 
   useEffect(() => {
     (async () => {
       if (await isAuthed()) {
         const u = await getUser<{ status?: string; role?: string }>();
+        if (u?.status === "REJECTED") {
+          await logout();
+          return;
+        }
         if (u?.status === "PENDING") router.replace("/auth/pending");
         else if (u?.role === "ADMIN") router.replace("/admin");
         else if (u?.role === "GATEKEEPER")
@@ -106,7 +117,9 @@ export default function RegisterScreen() {
     setBlocks([]);
     setUnits([]);
     setSelectedBlock("");
+    setSelectedBlockName("");
     setSelectedUnit("");
+    setSelectedUnitName("");
     try {
       const res = await axios.get(
         `${config.backendUrl}/auth/communities/${communityId}/blocks`,
@@ -125,6 +138,7 @@ export default function RegisterScreen() {
     setLoadingUnits(true);
     setUnits([]);
     setSelectedUnit("");
+    setSelectedUnitName("");
     try {
       const res = await axios.get(
         `${config.backendUrl}/auth/blocks/${blockId}/units`,
@@ -190,10 +204,12 @@ export default function RegisterScreen() {
     }
     setLoading(true);
     try {
+      const trimmedName = name.trim();
+      const trimmedEmail = email.trim().toLowerCase();
       try {
         const existing = await axios.get(
           `${config.backendUrl}/auth/existing-user`,
-          { params: { email } },
+          { params: { email: trimmedEmail } },
         );
         if (existing.data.exists) {
           showError("User with this email already exists. Please login.");
@@ -201,8 +217,8 @@ export default function RegisterScreen() {
         }
       } catch {}
       const res = await axios.post(`${config.backendUrl}/auth/signup`, {
-        name,
-        email,
+        name: trimmedName,
+        email: trimmedEmail,
         password,
         communityId: selectedCommunity,
         blockId: selectedBlock || null,
@@ -245,11 +261,13 @@ export default function RegisterScreen() {
     loading: l,
     disabled,
     error,
+    requiredField = false,
   }) => (
     <View style={styles.fieldGroup}>
       {label && (
-        <Text style={[styles.fieldLabel, { color: muted }]}>
-          {label} <Text style={{ color: "#EF4444" }}>*</Text>
+        <Text style={[styles.fieldLabel, { color: text }]} numberOfLines={1}>
+          {label}
+          {requiredField && <Text style={{ color: "#EF4444" }}> *</Text>}
         </Text>
       )}
       <TouchableOpacity
@@ -258,27 +276,36 @@ export default function RegisterScreen() {
           {
             backgroundColor: fieldBg,
             borderColor: error ? "#EF4444" : borderCol,
+            opacity: disabled && !l ? 0.65 : 1,
           },
         ]}
         onPress={onPress}
         disabled={l || disabled}
+        activeOpacity={0.75}
       >
         {l ? (
           <ActivityIndicator size="small" color={iconColor} />
         ) : (
           <Feather
             name={icon}
-            size={16}
+            size={18}
             color={error ? "#EF4444" : iconColor}
+            style={{ flexShrink: 0 }}
           />
         )}
         <Text
-          style={[styles.dropdownText, { color: value ? textColor : muted }]}
+          style={[styles.dropdownText, { color: value ? text : muted }]}
           numberOfLines={1}
+          ellipsizeMode="tail"
         >
-          {l ? "Loading..." : value || placeholder}
+          {l ? "Loading…" : value || placeholder}
         </Text>
-        <Feather name="chevron-down" size={16} color={muted} />
+        <Feather
+          name="chevron-down"
+          size={16}
+          color={muted}
+          style={{ flexShrink: 0 }}
+        />
       </TouchableOpacity>
       {!!error && (
         <View style={styles.errRow}>
@@ -308,18 +335,24 @@ export default function RegisterScreen() {
         <View
           style={[
             styles.modalContainer,
-            { backgroundColor: cardBg, borderColor: borderCol },
+            {
+              backgroundColor: cardBg,
+              borderColor: borderCol,
+              maxWidth: modalMaxWidth,
+              paddingBottom: Math.max(insets.bottom, 16) + 12,
+            },
           ]}
         >
+          <View style={styles.modalHandle} />
           <View style={[styles.modalHeader, { borderBottomColor: borderCol }]}>
-            <Text style={[styles.modalTitle, { color: textColor }]}>
+            <Text style={[styles.modalTitle, { color: text }]} numberOfLines={1}>
               {title}
             </Text>
             <TouchableOpacity
               onPress={onClose}
               style={[styles.modalCloseBtn, { borderColor: borderCol }]}
             >
-              <Feather name="x" size={16} color={textColor} />
+              <Feather name="x" size={16} color={text} />
             </TouchableOpacity>
           </View>
           <FlatList
@@ -330,7 +363,10 @@ export default function RegisterScreen() {
                 style={[styles.modalItem, { borderBottomColor: borderCol }]}
                 onPress={() => onSelect(item)}
               >
-                <Text style={[styles.modalItemText, { color: textColor }]}>
+                <Text
+                  style={[styles.modalItemText, { color: text }]}
+                  numberOfLines={1}
+                >
                   {item[labelField]}
                 </Text>
                 <Feather name="chevron-right" size={16} color={muted} />
@@ -343,7 +379,7 @@ export default function RegisterScreen() {
                 </Text>
               </View>
             )}
-            style={{ maxHeight: 400 }}
+            style={{ maxHeight: 380 }}
           />
         </View>
       </View>
@@ -353,17 +389,30 @@ export default function RegisterScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: bg }]}
-      behavior={Platform.select({ ios: "padding", android: undefined })}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            paddingTop: Math.max(insets.top, 14) + 8,
+            paddingBottom: Math.max(insets.bottom, 14) + 16,
+            paddingHorizontal: horizontalPadding,
+          },
+        ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
         <View
           style={[
             styles.card,
-            { backgroundColor: cardBg, borderColor: borderCol },
+            cardShadow,
+            {
+              maxWidth: authMaxWidth,
+              backgroundColor: cardBg,
+              borderColor: borderCol,
+              padding: isCompact ? 18 : 26,
+            },
           ]}
         >
           <View style={styles.brandRow}>
@@ -372,177 +421,194 @@ export default function RegisterScreen() {
               style={styles.logoBadge}
               resizeMode="cover"
             />
-            <View>
-              <Text style={[styles.brandName, { color: textColor }]}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={[styles.brandName, { color: text }]} numberOfLines={1}>
                 CGate
               </Text>
-              <Text style={[styles.brandSub, { color: muted }]}>
+              <Text style={[styles.brandSub, { color: muted }]} numberOfLines={1}>
                 Community Portal
               </Text>
             </View>
           </View>
 
-          <Text style={[styles.heading, { color: textColor }]}>
+          <Text style={[styles.heading, { color: text }]}>
             Create your account
           </Text>
           <Text style={[styles.subheading, { color: muted }]}>
             Join your community today
           </Text>
 
-          <View style={styles.form}>
-            <FormField
-              label="Full Name"
-              icon="user"
-              required
-              value={name}
-              onChangeText={(v) => {
-                setName(v);
-                if (nameErr) setNameErr("");
-              }}
-              placeholder="Your full name"
-              autoCapitalize="words"
-              autoCorrect={false}
-              autoComplete="off"
-              returnKeyType="next"
-              onSubmitEditing={() => emailRef.current?.focus()}
-              error={nameErr}
-              fieldBg={fieldBg}
-              borderCol={borderCol}
-              textColor={textColor}
-              iconColor={iconColor}
-              tint={tint}
-            />
+          <FormField
+            label="Full Name"
+            icon="user"
+            required
+            value={name}
+            onChangeText={(v) => {
+              setName(v);
+              if (nameErr) setNameErr("");
+            }}
+            placeholder="Your full name"
+            autoCapitalize="words"
+            autoCorrect={false}
+            autoComplete="off"
+            returnKeyType="next"
+            onSubmitEditing={() => emailRef.current?.focus()}
+            error={nameErr}
+            fieldBg={fieldBg}
+            borderCol={borderCol}
+            textColor={text}
+            iconColor={iconColor}
+            tint={tint}
+          />
 
-            <FormField
-              label="Email Address"
-              icon="mail"
-              required
-              ref={emailRef}
-              value={email}
-              onChangeText={(v) => {
-                setEmail(v);
-                if (emailErr) setEmailErr("");
-              }}
-              placeholder="you@example.com"
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="email"
-              returnKeyType="next"
-              onSubmitEditing={() => setShowCommunityModal(true)}
-              error={emailErr}
-              fieldBg={fieldBg}
-              borderCol={borderCol}
-              textColor={textColor}
-              iconColor={iconColor}
-              tint={tint}
-            />
+          <FormField
+            label="Email Address"
+            icon="mail"
+            required
+            ref={emailRef}
+            value={email}
+            onChangeText={(v) => {
+              setEmail(v);
+              if (emailErr) setEmailErr("");
+            }}
+            placeholder="you@example.com"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="email"
+            returnKeyType="next"
+            onSubmitEditing={() => setShowCommunityModal(true)}
+            error={emailErr}
+            fieldBg={fieldBg}
+            borderCol={borderCol}
+            textColor={text}
+            iconColor={iconColor}
+            tint={tint}
+          />
 
+          <DropdownField
+            label="Community"
+            icon="map-pin"
+            requiredField
+            value={selectedCommunityName}
+            placeholder={
+              loadingCommunities
+                ? "Loading…"
+                : communities.length === 0
+                  ? "No communities available"
+                  : "Select your community"
+            }
+            onPress={() => {
+              setShowCommunityModal(true);
+              if (communityErr) setCommunityErr("");
+            }}
+            loading={loadingCommunities}
+            disabled={communities.length === 0}
+            error={communityErr}
+          />
+
+          {selectedCommunity ? (
             <DropdownField
-              label="Community"
-              icon="map-pin"
-              value={selectedCommunityName}
+              label="Block"
+              icon="home"
+              value={selectedBlockName}
               placeholder={
-                loadingCommunities
+                loadingBlocks
                   ? "Loading…"
-                  : communities.length === 0
-                    ? "No communities available"
-                    : "Select your community"
+                  : blocks.length === 0
+                    ? "No blocks available"
+                    : "Select your block (optional)"
               }
-              onPress={() => {
-                setShowCommunityModal(true);
-                if (communityErr) setCommunityErr("");
-              }}
-              loading={loadingCommunities}
-              disabled={communities.length === 0}
-              error={communityErr}
+              onPress={() => setShowBlockModal(true)}
+              loading={loadingBlocks}
+              disabled={blocks.length === 0}
             />
+          ) : null}
 
-            {selectedCommunity && (
-              <DropdownField
-                icon="home"
-                value={selectedBlockName}
-                placeholder={
-                  loadingBlocks
-                    ? "Loading…"
-                    : blocks.length === 0
-                      ? "No blocks"
-                      : "Select your block (optional)"
-                }
-                onPress={() => setShowBlockModal(true)}
-                loading={loadingBlocks}
-                disabled={blocks.length === 0}
-              />
-            )}
-
-            {selectedBlock && (
-              <DropdownField
-                icon="grid"
-                value={selectedUnitName}
-                placeholder={
-                  loadingUnits
-                    ? "Loading…"
-                    : units.length === 0
-                      ? "No units"
-                      : "Select your unit (optional)"
-                }
-                onPress={() => setShowUnitModal(true)}
-                loading={loadingUnits}
-                disabled={units.length === 0}
-              />
-            )}
-
-            <FormField
-              label="Password"
-              icon="lock"
-              required
-              ref={passwordRef}
-              value={password}
-              onChangeText={(v) => {
-                setPassword(v);
-                if (passwordErr) setPasswordErr("");
-              }}
-              placeholder="Min. 8 characters"
-              secureTextEntry={!showPw}
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="new-password"
-              returnKeyType="done"
-              onSubmitEditing={submit}
-              rightIcon={showPw ? "eye-off" : "eye"}
-              onRightIconPress={() => setShowPw((s) => !s)}
-              error={passwordErr}
-              fieldBg={fieldBg}
-              borderCol={borderCol}
-              textColor={textColor}
-              iconColor={iconColor}
-              tint={tint}
+          {selectedBlock ? (
+            <DropdownField
+              label="Unit"
+              icon="grid"
+              value={selectedUnitName}
+              placeholder={
+                loadingUnits
+                  ? "Loading…"
+                  : units.length === 0
+                    ? "No units available"
+                    : "Select your unit (optional)"
+              }
+              onPress={() => setShowUnitModal(true)}
+              loading={loadingUnits}
+              disabled={units.length === 0}
             />
+          ) : null}
 
-            <LoadingButton
-              label="Create Account"
-              loadingLabel="Creating account…"
-              loading={loading}
-              icon="user-plus"
-              bgColor={tint}
-              textColor={btnTextColor}
-              fullWidth
-              onPress={submit}
-              style={{ marginTop: 4 }}
-            />
-            <GoogleSignin />
-            <View style={styles.foot}>
-              <Text style={[styles.footText, { color: muted }]}>
-                Already have an account?{" "}
-                <Text
-                  style={[styles.link, { color: tint }]}
-                  onPress={() => router.replace("/auth/login")}
-                >
-                  Log in
-                </Text>
-              </Text>
-            </View>
+          <FormField
+            label="Password"
+            icon="lock"
+            required
+            ref={passwordRef}
+            value={password}
+            onChangeText={(v) => {
+              setPassword(v);
+              if (passwordErr) setPasswordErr("");
+            }}
+            placeholder="Min. 8 characters"
+            secureTextEntry={!showPw}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="new-password"
+            returnKeyType="done"
+            onSubmitEditing={submit}
+            rightIcon={showPw ? "eye-off" : "eye"}
+            onRightIconPress={() => setShowPw((s) => !s)}
+            error={passwordErr}
+            fieldBg={fieldBg}
+            borderCol={borderCol}
+            textColor={text}
+            iconColor={iconColor}
+            tint={tint}
+          />
+
+          <LoadingButton
+            label="Create Account"
+            loadingLabel="Creating account…"
+            loading={loading}
+            icon="user-plus"
+            bgColor={tint}
+            textColor={btnTextColor}
+            fullWidth
+            onPress={submit}
+            style={{ marginTop: 4, marginBottom: 12 }}
+          />
+
+          <View style={styles.dividerRow}>
+            <View style={[styles.dividerLine, { backgroundColor: borderCol }]} />
+            <Text style={[styles.dividerText, { color: muted }]}>OR</Text>
+            <View style={[styles.dividerLine, { backgroundColor: borderCol }]} />
           </View>
+
+          <GoogleSignin />
+
+          <Pressable
+            onPress={() => router.replace("/auth/login")}
+            hitSlop={10}
+            style={[
+              styles.foot,
+              {
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 4,
+                paddingVertical: 8,
+              },
+            ]}
+          >
+            <Text style={[styles.footText, { color: muted }]}>
+              Already have an account?
+            </Text>
+            <Text style={[styles.link, { color: tintText }]}>Sign in</Text>
+          </Pressable>
         </View>
       </ScrollView>
 
@@ -596,94 +662,103 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     alignItems: "center",
     justifyContent: "center",
-    padding: 20,
   },
   card: {
     width: "100%",
-    maxWidth: 440,
-    padding: 28,
-    borderRadius: 24,
+    borderRadius: 22,
     borderWidth: 1,
   },
   brandRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    marginBottom: 24,
+    marginBottom: 18,
   },
-  logoBadge: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  logoText: { fontWeight: "800", fontSize: 18 },
-  brandName: { fontSize: 20, fontWeight: "700", letterSpacing: -0.3 },
-  brandSub: { fontSize: 12, marginTop: 2 },
-  heading: { fontSize: 22, fontWeight: "800", letterSpacing: -0.5 },
-  subheading: { fontSize: 14, marginTop: 4, marginBottom: 20 },
-  form: { gap: 0 },
+  logoBadge: { width: 44, height: 44, borderRadius: 13, flexShrink: 0 },
+  brandName: { fontSize: 19, fontWeight: "800", letterSpacing: -0.3 },
+  brandSub: { fontSize: 12, marginTop: 1 },
+  heading: { fontSize: 21, fontWeight: "800", letterSpacing: -0.5 },
+  subheading: { fontSize: 13.5, marginTop: 3, marginBottom: 18 },
   fieldGroup: { marginBottom: 14 },
   fieldLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "600",
     marginBottom: 6,
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
+    letterSpacing: 0.15,
   },
   field: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    borderWidth: 1,
-    borderRadius: 12,
+    borderWidth: 1.5,
+    borderRadius: 14,
     paddingHorizontal: 14,
-    paddingVertical: 13,
+    minHeight: 50,
   },
-  dropdownText: { flex: 1, fontSize: 15 },
+  dropdownText: { flex: 1, minWidth: 0, fontSize: 15 },
   errRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 5 },
-  errText: { color: "#EF4444", fontSize: 12 },
+  errText: { color: "#EF4444", fontSize: 12, flex: 1 },
+  dividerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 12,
+  },
+  dividerLine: { flex: 1, height: 1 },
+  dividerText: { fontSize: 11, fontWeight: "600", letterSpacing: 0.6 },
   foot: { marginTop: 16, alignItems: "center" },
   footText: { fontSize: 14 },
-  link: { fontWeight: "600", textDecorationLine: "underline" },
+  link: { fontWeight: "600" },
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
+    backgroundColor: "rgba(2,6,23,0.55)",
     justifyContent: "flex-end",
+    alignItems: "center",
   },
   modalContainer: {
+    width: "100%",
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     borderWidth: 1,
-    maxHeight: "70%",
-    paddingBottom: 32,
+    maxHeight: "75%",
+  },
+  modalHandle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "rgba(148,163,184,0.35)",
+    alignSelf: "center",
+    marginTop: 10,
   },
   modalHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    padding: 20,
+    paddingHorizontal: 20,
+    paddingVertical: 15,
     borderBottomWidth: 1,
+    gap: 12,
   },
-  modalTitle: { fontSize: 17, fontWeight: "700" },
+  modalTitle: { flex: 1, minWidth: 0, fontSize: 17, fontWeight: "700" },
   modalCloseBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 34,
+    height: 34,
+    borderRadius: 12,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
+    flexShrink: 0,
   },
   modalItem: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 20,
-    paddingVertical: 16,
+    paddingVertical: 15,
     borderBottomWidth: 1,
+    gap: 10,
   },
-  modalItemText: { fontSize: 15 },
+  modalItemText: { flex: 1, minWidth: 0, fontSize: 15, fontWeight: "500" },
   modalEmpty: { padding: 32, alignItems: "center" },
   modalEmptyText: { fontSize: 14 },
 });

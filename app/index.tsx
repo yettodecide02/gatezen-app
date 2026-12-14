@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { router } from "expo-router";
 import * as Notifications from "expo-notifications";
-import { getUser, isAuthed } from "@/lib/auth";
+import { getUser, isAuthed, logout } from "@/lib/auth";
 
 export default function IndexRedirect() {
   useEffect(() => {
@@ -30,7 +30,10 @@ export default function IndexRedirect() {
       }
 
       const user = await getUser<{ status?: string; role?: string }>();
-      if (user?.status === "PENDING") {
+      if (user?.status === "REJECTED") {
+        await logout();
+        router.replace("/auth/login");
+      } else if (user?.status === "PENDING") {
         router.replace("/auth/pending");
       } else if (user?.role === "ADMIN") {
         router.replace("/admin");

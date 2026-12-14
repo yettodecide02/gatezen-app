@@ -160,6 +160,10 @@ export async function unregisterPushNotifications(
       },
     });
   } catch (error) {
-    console.error("Failed to clear push token:", error);
+    // Ignore 401s on logout since an expired/invalid token is already unauthorized
+    if (axios.isAxiosError(error) && error.response?.status === 401) {
+      return;
+    }
+    console.warn("Failed to clear push token:", error);
   }
 }

@@ -2,6 +2,7 @@
 import React, { useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -558,10 +559,14 @@ export default function HomePlanner() {
           resetForm();
         }}
       >
-        <View style={{ flex: 1, backgroundColor: bg }}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={{ flex: 1, backgroundColor: bg }}
+        >
           <View
             style={{
-              paddingTop: 20,
+              paddingTop:
+                Platform.OS === "android" ? Math.max(insets.top, 16) : 20,
               paddingBottom: 14,
               paddingHorizontal: 20,
               borderBottomWidth: 1,
@@ -583,7 +588,14 @@ export default function HomePlanner() {
               <Feather name="x" size={22} color={text} />
             </Pressable>
           </View>
-          <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{
+              padding: 20,
+              gap: 16,
+              paddingBottom: insets.bottom + 24,
+            }}
+          >
             {/* Title */}
             <View style={{ gap: 6 }}>
               <Text
@@ -748,15 +760,23 @@ export default function HomePlanner() {
                 </Text>
               </Pressable>
               {Platform.OS === "ios" && showDatePicker && (
-                <DateTimePicker
-                  value={scheduledDate}
-                  mode="date"
-                  minimumDate={new Date()}
-                  onChange={(e, d) => {
-                    setShowDatePicker(false);
-                    if (e.type === "set" && d) setScheduledDate(d);
-                  }}
-                />
+                <View style={{ backgroundColor: fieldBg, borderRadius: 12, padding: 8, marginTop: 6 }}>
+                  <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                    <Text style={{ fontSize: 12, fontWeight: "700", color: muted }}>Pick Date</Text>
+                    <Pressable onPress={() => setShowDatePicker(false)}>
+                      <Text style={{ fontSize: 13, fontWeight: "700", color: tint }}>Done</Text>
+                    </Pressable>
+                  </View>
+                  <DateTimePicker
+                    value={scheduledDate}
+                    mode="date"
+                    display="spinner"
+                    minimumDate={new Date()}
+                    onChange={(_e, d) => {
+                      if (d) setScheduledDate(d);
+                    }}
+                  />
+                </View>
               )}
             </View>
 
@@ -783,7 +803,7 @@ export default function HomePlanner() {
               )}
             </Pressable>
           </ScrollView>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       <Toast {...toast} onHide={hideToast} />

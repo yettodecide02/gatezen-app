@@ -16,32 +16,39 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import axios from "axios";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { useThemeColors } from "@/hooks/useThemeColors";
+import { useResponsive } from "@/hooks/useResponsive";
 import { useToast } from "@/hooks/useToast";
 import Toast from "@/components/Toast";
+import ScreenHeader from "@/components/ScreenHeader";
+import LoadingButton from "@/components/LoadingButton";
 import supabase from "@/lib/supabase";
 import { setToken, setUser } from "@/lib/auth";
+import { useAppContext } from "@/contexts/AppContext";
 import { config } from "@/lib/config";
 
 export default function ResidentForm() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const text = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
+  const {
+    bg,
+    cardBg,
+    fieldBg,
+    text,
+    muted,
+    tint,
+    tintText,
+    tintSoft,
+    borderCol,
+    btnTextColor,
+  } = useThemeColors();
+  const { modalMaxWidth, contentMaxWidth, horizontalPadding } = useResponsive();
   const insets = useSafeAreaInsets();
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
-  const fieldBg = isDark ? "#111111" : "#F8FAFC";
+  const { refreshUser } = useAppContext();
 
   const { toast, showError, showSuccess, hideToast } = useToast();
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  // Keep password in a ref, not state, to avoid exposing it in React DevTools
   const passwordRef = useRef("");
   const [otp, setOtp] = useState("");
   const [selectedCommunity, setSelectedCommunity] = useState("");
@@ -205,6 +212,7 @@ export default function ResidentForm() {
         await setToken(res.data.jwttoken);
         const user = res.data.user ?? null;
         if (user) await setUser(user);
+        await refreshUser();
         showSuccess("Registration successful!");
         if (user?.status === "PENDING") router.replace("/auth/pending");
         else router.replace("/(tabs)/home");
@@ -245,39 +253,65 @@ export default function ResidentForm() {
       <View
         style={{
           flex: 1,
-          backgroundColor: "rgba(0,0,0,0.5)",
+          backgroundColor: "rgba(2,6,23,0.6)",
           justifyContent: "flex-end",
+          alignItems: "center",
         }}
       >
         <View
           style={{
+            width: "100%",
+            maxWidth: modalMaxWidth,
             backgroundColor: cardBg,
-            borderTopLeftRadius: 24,
-            borderTopRightRadius: 24,
+            borderTopLeftRadius: 26,
+            borderTopRightRadius: 26,
             paddingHorizontal: 20,
-            paddingTop: 20,
-            paddingBottom: insets.bottom + 20,
-            maxHeight: "70%",
+            paddingTop: 12,
+            paddingBottom: Math.max(insets.bottom, 16) + 12,
+            maxHeight: "72%",
+            borderWidth: 1,
+            borderColor: borderCol,
           }}
         >
+          <View
+            style={{
+              width: 40,
+              height: 4,
+              borderRadius: 2,
+              backgroundColor: "rgba(148,163,184,0.35)",
+              alignSelf: "center",
+              marginBottom: 12,
+            }}
+          />
           <View
             style={{
               flexDirection: "row",
               alignItems: "center",
               justifyContent: "space-between",
               marginBottom: 12,
+              gap: 10,
             }}
           >
-            <Text style={{ fontSize: 18, fontWeight: "700", color: text }}>
+            <Text
+              style={{
+                flex: 1,
+                minWidth: 0,
+                fontSize: 17,
+                fontWeight: "700",
+                color: text,
+              }}
+              numberOfLines={1}
+            >
               {title}
             </Text>
             <Pressable
               onPress={onClose}
               style={{
-                width: 32,
-                height: 32,
-                borderRadius: 16,
-                backgroundColor: borderCol,
+                width: 34,
+                height: 34,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: borderCol,
                 alignItems: "center",
                 justifyContent: "center",
               }}
@@ -309,11 +343,27 @@ export default function ResidentForm() {
               renderItem={({ item }) => (
                 <Pressable
                   onPress={() => onSelect(item.id)}
-                  style={{ paddingVertical: 13 }}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    paddingVertical: 14,
+                    gap: 10,
+                  }}
                 >
-                  <Text style={{ fontSize: 14, color: text }}>
+                  <Text
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      fontSize: 15,
+                      color: text,
+                      fontWeight: "500",
+                    }}
+                    numberOfLines={1}
+                  >
                     {item[labelKey] || item.number || item.name}
                   </Text>
+                  <Feather name="chevron-right" size={16} color={muted} />
                 </Pressable>
               )}
             />
@@ -323,366 +373,284 @@ export default function ResidentForm() {
     </Modal>
   );
 
-  return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-      style={{ flex: 1, backgroundColor: bg }}
-    >
-      {/* Header */}
-      <View
+  const SelectorRow = ({
+    label,
+    requiredField,
+    value,
+    placeholder,
+    icon,
+    iconBg,
+    iconColor,
+    loadingState,
+    onPress,
+  }) => (
+    <View>
+      <Text
         style={{
-          paddingTop: Math.max(insets.top, 16),
-          paddingBottom: 14,
-          paddingHorizontal: 20,
-          borderBottomWidth: 1,
-          borderBottomColor: borderCol,
+          fontSize: 13,
+          color: text,
+          fontWeight: "600",
+          marginBottom: 6,
         }}
       >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          <Pressable
-            onPress={() => router.back()}
+        {label}
+        {requiredField && <Text style={{ color: "#EF4444" }}> *</Text>}
+      </Text>
+      <Pressable
+        onPress={onPress}
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          backgroundColor: fieldBg,
+          borderRadius: 14,
+          borderWidth: 1.5,
+          borderColor: borderCol,
+          padding: 13,
+          gap: 10,
+        }}
+      >
+        <View
+          style={{
+            flex: 1,
+            minWidth: 0,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 10,
+          }}
+        >
+          <View
             style={{
-              width: 36,
-              height: 36,
-              borderRadius: 18,
-              borderWidth: 1,
-              borderColor: borderCol,
+              width: 34,
+              height: 34,
+              borderRadius: 10,
+              backgroundColor: iconBg,
               alignItems: "center",
               justifyContent: "center",
+              flexShrink: 0,
             }}
           >
-            <Feather name="arrow-left" size={18} color={text} />
-          </Pressable>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 18, fontWeight: "700", color: text }}>
-              Complete Registration
-            </Text>
-            <Text style={{ fontSize: 12, color: muted }}>Step {step} of 2</Text>
+            <Feather name={icon} size={15} color={iconColor} />
           </View>
+          <Text
+            style={{
+              flex: 1,
+              minWidth: 0,
+              fontSize: 14.5,
+              color: value ? text : muted,
+              fontWeight: value ? "500" : "400",
+            }}
+            numberOfLines={1}
+            ellipsizeMode="tail"
+          >
+            {value || placeholder}
+          </Text>
         </View>
-        {/* Step indicator dots */}
-        <View style={{ flexDirection: "row", gap: 6, marginTop: 10 }}>
-          {[1, 2].map((s) => (
-            <View
-              key={s}
-              style={{
-                height: 4,
-                flex: s === step ? 2 : 1,
-                borderRadius: 2,
-                backgroundColor: s <= step ? tint : borderCol,
-              }}
-            />
-          ))}
-        </View>
-      </View>
+        {loadingState ? (
+          <ActivityIndicator size="small" color={tint} />
+        ) : (
+          <Feather
+            name="chevron-down"
+            size={16}
+            color={muted}
+            style={{ flexShrink: 0 }}
+          />
+        )}
+      </Pressable>
+    </View>
+  );
+
+  return (
+    <KeyboardAvoidingView
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      style={{ flex: 1, backgroundColor: bg }}
+    >
+      <ScreenHeader
+        title="Complete Registration"
+        subtitle={`Step ${step} of 2`}
+        bottomContent={
+          <View style={{ flexDirection: "row", gap: 6, paddingBottom: 12 }}>
+            {[1, 2].map((s) => (
+              <View
+                key={s}
+                style={{
+                  height: 4,
+                  flex: s === step ? 2 : 1,
+                  borderRadius: 2,
+                  backgroundColor: s <= step ? tint : borderCol,
+                }}
+              />
+            ))}
+          </View>
+        }
+      />
 
       <ScrollView
         contentContainerStyle={{
-          padding: 20,
-          gap: 16,
-          paddingBottom: insets.bottom + 24,
+          padding: horizontalPadding,
+          paddingBottom: Math.max(insets.bottom, 16) + 24,
+          alignItems: "center",
         }}
+        keyboardShouldPersistTaps="handled"
       >
-        {step === 1 ? (
-          <>
-            <View style={{ alignItems: "center", gap: 6, paddingVertical: 8 }}>
-              <View
-                style={{
-                  width: 52,
-                  height: 52,
-                  borderRadius: 26,
-                  backgroundColor: tint + "18",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Feather name="mail" size={24} color={tint} />
-              </View>
-              <Text style={{ fontSize: 20, fontWeight: "700", color: text }}>
-                Verify Your Email
-              </Text>
-              <Text style={{ fontSize: 13, color: muted, textAlign: "center" }}>
-                Enter the 6-digit code sent to {email}
-              </Text>
-            </View>
-
-            <View>
-              <Text
-                style={{
-                  fontSize: 12,
-                  color: muted,
-                  fontWeight: "600",
-                  marginBottom: 6,
-                }}
-              >
-                Verification Code
-              </Text>
-              <TextInput
-                value={otp}
-                onChangeText={setOtp}
-                placeholder="000000"
-                placeholderTextColor={muted}
-                keyboardType="number-pad"
-                maxLength={6}
-                style={{
-                  backgroundColor: fieldBg,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderColor: borderCol,
-                  paddingHorizontal: 16,
-                  paddingVertical: 14,
-                  fontSize: 22,
-                  fontWeight: "700",
-                  color: text,
-                  textAlign: "center",
-                  letterSpacing: 8,
-                }}
-              />
-            </View>
-
-            <Pressable
-              onPress={handleVerifyOTP}
-              disabled={loading}
-              style={({ pressed }) => ({
-                backgroundColor: pressed || loading ? tint + "CC" : tint,
-                borderRadius: 12,
-                padding: 14,
-                alignItems: "center",
-              })}
-            >
-              {loading ? (
-                <ActivityIndicator color="#fff" size="small" />
-              ) : (
-                <Text
-                  style={{ fontSize: 15, fontWeight: "700", color: "#fff" }}
-                >
-                  Verify OTP
-                </Text>
-              )}
-            </Pressable>
-
-            <Pressable
-              onPress={handleResendOTP}
-              disabled={loading}
-              style={{ alignItems: "center", paddingVertical: 4 }}
-            >
-              <Text style={{ fontSize: 13, color: tint, fontWeight: "600" }}>
-                Resend Code
-              </Text>
-            </Pressable>
-          </>
-        ) : (
-          <>
-            <View style={{ gap: 4 }}>
-              <Text style={{ fontSize: 20, fontWeight: "700", color: text }}>
-                Select Your Unit
-              </Text>
-              <Text style={{ fontSize: 13, color: muted }}>
-                Choose your community, block, and unit
-              </Text>
-            </View>
-
-            {/* Community */}
-            <View>
-              <Text
-                style={{
-                  fontSize: 12,
-                  color: muted,
-                  fontWeight: "600",
-                  marginBottom: 6,
-                }}
-              >
-                Community *
-              </Text>
-              <Pressable
-                onPress={() => setShowCommunityModal(true)}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  backgroundColor: fieldBg,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderColor: borderCol,
-                  padding: 14,
-                }}
-              >
+        <View
+          style={{
+            width: "100%",
+            maxWidth: contentMaxWidth ?? 520,
+            backgroundColor: cardBg,
+            borderRadius: 22,
+            borderWidth: 1,
+            borderColor: borderCol,
+            padding: 20,
+            gap: 16,
+          }}
+        >
+          {step === 1 ? (
+            <>
+              <View style={{ alignItems: "center", gap: 6, paddingVertical: 6 }}>
                 <View
-                  style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
+                  style={{
+                    width: 56,
+                    height: 56,
+                    borderRadius: 18,
+                    backgroundColor: tintSoft,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
                 >
-                  <View
-                    style={{
-                      width: 32,
-                      height: 32,
-                      borderRadius: 8,
-                      backgroundColor: tint + "18",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Feather name="home" size={14} color={tint} />
-                  </View>
-                  <Text
-                    style={{
-                      fontSize: 14,
-                      color: communityName ? text : muted,
-                    }}
-                  >
-                    {communityName || "Select community"}
-                  </Text>
+                  <Feather name="mail" size={24} color={tintText} />
                 </View>
-                {loadingCommunities ? (
-                  <ActivityIndicator size="small" color={tint} />
-                ) : (
-                  <Feather name="chevron-down" size={16} color={muted} />
-                )}
+                <Text style={{ fontSize: 20, fontWeight: "800", color: text }}>
+                  Verify Your Email
+                </Text>
+                <Text
+                  style={{
+                    fontSize: 13.5,
+                    color: muted,
+                    textAlign: "center",
+                  }}
+                >
+                  Enter the 6-digit code sent to {email}
+                </Text>
+              </View>
+
+              <View>
+                <Text
+                  style={{
+                    fontSize: 12,
+                    color: muted,
+                    fontWeight: "600",
+                    marginBottom: 6,
+                  }}
+                >
+                  Verification Code
+                </Text>
+                <TextInput
+                  value={otp}
+                  onChangeText={setOtp}
+                  placeholder="000000"
+                  placeholderTextColor={muted}
+                  keyboardType="number-pad"
+                  maxLength={6}
+                  style={{
+                    backgroundColor: fieldBg,
+                    borderRadius: 14,
+                    borderWidth: 1.5,
+                    borderColor: borderCol,
+                    paddingHorizontal: 16,
+                    paddingVertical: 14,
+                    fontSize: 22,
+                    fontWeight: "700",
+                    color: text,
+                    textAlign: "center",
+                    letterSpacing: 8,
+                  }}
+                />
+              </View>
+
+              <LoadingButton
+                label="Verify OTP"
+                loadingLabel="Verifying…"
+                loading={loading}
+                bgColor={tint}
+                textColor={btnTextColor}
+                onPress={handleVerifyOTP}
+              />
+
+              <Pressable
+                onPress={handleResendOTP}
+                disabled={loading}
+                style={{ alignItems: "center", paddingVertical: 4 }}
+              >
+                <Text
+                  style={{ fontSize: 13.5, color: tintText, fontWeight: "700" }}
+                >
+                  Resend Code
+                </Text>
               </Pressable>
-            </View>
-
-            {/* Block */}
-            {selectedCommunity !== "" && (
-              <View>
-                <Text
-                  style={{
-                    fontSize: 12,
-                    color: muted,
-                    fontWeight: "600",
-                    marginBottom: 6,
-                  }}
-                >
-                  Block
+            </>
+          ) : (
+            <>
+              <View style={{ gap: 4 }}>
+                <Text style={{ fontSize: 20, fontWeight: "800", color: text }}>
+                  Select Your Unit
                 </Text>
-                <Pressable
+                <Text style={{ fontSize: 13.5, color: muted }}>
+                  Choose your community, block, and unit
+                </Text>
+              </View>
+
+              <SelectorRow
+                label="Community"
+                requiredField
+                value={communityName}
+                placeholder="Select community"
+                icon="home"
+                iconBg={tintSoft}
+                iconColor={tintText}
+                loadingState={loadingCommunities}
+                onPress={() => setShowCommunityModal(true)}
+              />
+
+              {selectedCommunity !== "" && (
+                <SelectorRow
+                  label="Block"
+                  value={blockName}
+                  placeholder="Select block (optional)"
+                  icon="grid"
+                  iconBg="rgba(139,92,246,0.14)"
+                  iconColor="#8B5CF6"
+                  loadingState={loadingBlocks}
                   onPress={() => blocks.length > 0 && setShowBlockModal(true)}
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    backgroundColor: fieldBg,
-                    borderRadius: 12,
-                    borderWidth: 1,
-                    borderColor: borderCol,
-                    padding: 14,
-                  }}
-                >
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 8,
-                    }}
-                  >
-                    <View
-                      style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: 8,
-                        backgroundColor: "#8B5CF618",
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <Feather name="grid" size={14} color="#8B5CF6" />
-                    </View>
-                    <Text
-                      style={{ fontSize: 14, color: blockName ? text : muted }}
-                    >
-                      {blockName || "Select block (optional)"}
-                    </Text>
-                  </View>
-                  {loadingBlocks ? (
-                    <ActivityIndicator size="small" color={tint} />
-                  ) : (
-                    <Feather name="chevron-down" size={16} color={muted} />
-                  )}
-                </Pressable>
-              </View>
-            )}
-
-            {/* Unit */}
-            {selectedBlock !== "" && (
-              <View>
-                <Text
-                  style={{
-                    fontSize: 12,
-                    color: muted,
-                    fontWeight: "600",
-                    marginBottom: 6,
-                  }}
-                >
-                  Unit
-                </Text>
-                <Pressable
-                  onPress={() => units.length > 0 && setShowUnitModal(true)}
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    backgroundColor: fieldBg,
-                    borderRadius: 12,
-                    borderWidth: 1,
-                    borderColor: borderCol,
-                    padding: 14,
-                  }}
-                >
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 8,
-                    }}
-                  >
-                    <View
-                      style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: 8,
-                        backgroundColor: "#10B98118",
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <Feather name="hash" size={14} color="#10B981" />
-                    </View>
-                    <Text
-                      style={{ fontSize: 14, color: unitName ? text : muted }}
-                    >
-                      {unitName || "Select unit (optional)"}
-                    </Text>
-                  </View>
-                  {loadingUnits ? (
-                    <ActivityIndicator size="small" color={tint} />
-                  ) : (
-                    <Feather name="chevron-down" size={16} color={muted} />
-                  )}
-                </Pressable>
-              </View>
-            )}
-
-            <Pressable
-              onPress={handleComplete}
-              disabled={loading || !selectedCommunity}
-              style={({ pressed }) => ({
-                backgroundColor:
-                  pressed || loading || !selectedCommunity ? tint + "80" : tint,
-                borderRadius: 12,
-                padding: 14,
-                alignItems: "center",
-                marginTop: 4,
-              })}
-            >
-              {loading ? (
-                <ActivityIndicator color="#fff" size="small" />
-              ) : (
-                <Text
-                  style={{ fontSize: 15, fontWeight: "700", color: "#fff" }}
-                >
-                  Complete Registration
-                </Text>
+                />
               )}
-            </Pressable>
-          </>
-        )}
+
+              {selectedBlock !== "" && (
+                <SelectorRow
+                  label="Unit"
+                  value={unitName}
+                  placeholder="Select unit (optional)"
+                  icon="hash"
+                  iconBg="rgba(16,185,129,0.14)"
+                  iconColor="#10B981"
+                  loadingState={loadingUnits}
+                  onPress={() => units.length > 0 && setShowUnitModal(true)}
+                />
+              )}
+
+              <LoadingButton
+                label="Complete Registration"
+                loadingLabel="Submitting…"
+                loading={loading}
+                disabled={!selectedCommunity}
+                bgColor={tint}
+                textColor={btnTextColor}
+                onPress={handleComplete}
+                style={{ marginTop: 4 }}
+              />
+            </>
+          )}
+        </View>
       </ScrollView>
 
       <PickerModal

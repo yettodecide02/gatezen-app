@@ -1,29 +1,65 @@
-import { useColorScheme } from '@/hooks/useColorScheme';
-import { useThemeColor } from '@/hooks/useThemeColor';
+import { Platform } from "react-native";
+import { Colors } from "@/constants/Colors";
+import { useColorScheme } from "@/hooks/useColorScheme";
 
 /**
- * Centralised theme colour hook — replaces the copy-pasted
- * muted / borderCol / cardBg / fieldBg pattern in every screen.
+ * Centralised theme colour & subtle elevation hook.
  */
 export function useThemeColors() {
-  const theme = useColorScheme() ?? 'light';
-  const isDark = theme === 'dark';
-  const bg = useThemeColor({}, 'background') as string;
-  const text = useThemeColor({}, 'text') as string;
-  const tint = useThemeColor({}, 'tint') as string;
-  const iconColor = useThemeColor({}, 'icon') as string;
+  const theme = useColorScheme() ?? "light";
+  const isDark = theme === "dark";
+  const palette = Colors[theme];
+
+  const cardShadow = Platform.select({
+    ios: {
+      shadowColor: isDark ? "#000000" : "#0F172A",
+      shadowOffset: { width: 0, height: 2 },
+      shadowOpacity: isDark ? 0.24 : 0.04,
+      shadowRadius: 8,
+    },
+    android: {
+      elevation: isDark ? 2 : 1,
+    },
+    default: {},
+  });
+
+  const elevatedShadow = Platform.select({
+    ios: {
+      shadowColor: isDark ? "#000000" : "#0F172A",
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: isDark ? 0.3 : 0.08,
+      shadowRadius: 16,
+    },
+    android: {
+      elevation: isDark ? 4 : 3,
+    },
+    default: {},
+  });
 
   return {
     theme,
     isDark,
-    bg,
-    text,
-    tint,
-    iconColor,
-    muted: isDark ? '#94A3B8' : '#64748B',
-    borderCol: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)',
-    cardBg: isDark ? '#1A1A1A' : '#FFFFFF',
-    fieldBg: isDark ? '#111111' : '#F8FAFC',
-    btnTextColor: isDark ? '#11181C' : '#ffffff',
+    bg: palette.background,
+    surface: palette.surface,
+    cardBg: palette.surface,
+    elevatedBg: palette.surfaceElevated,
+    fieldBg: palette.fieldBg,
+    text: palette.text,
+    textSecondary: palette.textSecondary,
+    muted: palette.muted,
+    tint: palette.tint,
+    tintText: palette.tintText,
+    tintSoft: palette.tintSoft,
+    iconColor: palette.icon,
+    borderCol: palette.border,
+    borderStrong: palette.borderStrong,
+    tabBarBg: palette.tabBarBg,
+    btnTextColor: palette.btnText,
+    success: palette.success,
+    warning: palette.warning,
+    danger: palette.danger,
+    info: palette.info,
+    cardShadow,
+    elevatedShadow,
   };
 }

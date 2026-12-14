@@ -1144,14 +1144,59 @@ export default function BookingsScreen() {
       </Modal>
 
       {Platform.OS === "ios" && showDatePicker && (
-        <DateTimePicker
-          value={new Date(date + "T00:00:00")}
-          mode="date"
-          onChange={(e, d) => {
-            setShowDatePicker(false);
-            if (e.type === "set" && d) setDate(d.toISOString().slice(0, 10));
-          }}
-        />
+        <Modal
+          visible
+          transparent
+          animationType="slide"
+          onRequestClose={() => setShowDatePicker(false)}
+        >
+          <View
+            style={{
+              flex: 1,
+              backgroundColor: "rgba(2,6,23,0.55)",
+              justifyContent: "flex-end",
+              alignItems: "center",
+            }}
+          >
+            <View
+              style={{
+                width: "100%",
+                maxWidth: 520,
+                backgroundColor: cardBg,
+                borderTopLeftRadius: 24,
+                borderTopRightRadius: 24,
+                padding: 16,
+                paddingBottom: insets.bottom + 16,
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  marginBottom: 6,
+                }}
+              >
+                <Text style={{ fontSize: 16, fontWeight: "700", color: text }}>
+                  Select Date
+                </Text>
+                <Pressable onPress={() => setShowDatePicker(false)}>
+                  <Text style={{ fontSize: 15, fontWeight: "700", color: tint }}>
+                    Done
+                  </Text>
+                </Pressable>
+              </View>
+              <DateTimePicker
+                value={new Date(date + "T00:00:00")}
+                mode="date"
+                display="spinner"
+                onChange={(_e, d) => {
+                  if (d) setDate(d.toISOString().slice(0, 10));
+                }}
+              />
+            </View>
+          </View>
+        </Modal>
       )}
       <Toast {...toast} onHide={hideToast} />
     </View>

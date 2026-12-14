@@ -580,7 +580,7 @@ export default function VehicleSearch() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           padding: 16,
-          paddingBottom: insets.bottom + 32,
+          paddingBottom: Math.max(insets.bottom, 10) + 92,
           gap: 14,
         }}
         showsVerticalScrollIndicator={false}

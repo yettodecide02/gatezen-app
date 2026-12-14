@@ -1,10 +1,12 @@
-// @ts-nocheck
 // app/admin/overstay-settings.tsx
 import { Feather } from "@expo/vector-icons";
-import { router } from "expo-router";
-import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState, type ComponentProps } from "react";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,75 +15,66 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useQuery, useMutation } from "@tanstack/react-query";
 
+import LoadingButton from "@/components/LoadingButton";
+import ScreenHeader from "@/components/ScreenHeader";
+import { SkeletonCard } from "@/components/SkeletonLoader";
 import Toast from "@/components/Toast";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { useResponsive } from "@/hooks/useResponsive";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { useToast } from "@/hooks/useToast";
 import {
   DEFAULT_OVERSTAY_LIMITS,
   fetchOverstayLimits,
   formatDuration,
   saveOverstayLimits,
+  type OverstayLimits,
 } from "@/lib/overstayLimits";
 
-// ── Visitor type metadata ──────────────────────────────────────
-const TYPES = [
+type FeatherIconName = ComponentProps<typeof Feather>["name"];
+type VisitorTypeKey = keyof OverstayLimits;
+
+interface VisitorTypeMeta {
+  key: VisitorTypeKey;
+  label: string;
+  sub: string;
+  icon: FeatherIconName;
+}
+
+const TYPES: VisitorTypeMeta[] = [
   {
     key: "DELIVERY",
     label: "Delivery",
     sub: "Couriers, food delivery, parcels",
     icon: "package",
-    color: "#3B82F6",
-    bg: "#DBEAFE",
-    darkBg: "#0A1E40",
-    unit: "mins", // display unit
   },
   {
     key: "GUEST",
     label: "Guest",
     sub: "Personal visitors, friends & family",
     icon: "user",
-    color: "#8B5CF6",
-    bg: "#EDE9FE",
-    darkBg: "#1E1040",
-    unit: "hrs",
   },
   {
     key: "STAFF",
     label: "Staff / Worker",
     sub: "Housekeeping, maintenance workers",
     icon: "briefcase",
-    color: "#F59E0B",
-    bg: "#FEF3C7",
-    darkBg: "#2D1A00",
-    unit: "hrs",
   },
   {
     key: "CAB_AUTO",
     label: "Cab / Auto",
     sub: "Taxi, auto-rickshaw, ride-hailing",
     icon: "navigation",
-    color: "#06B6D4",
-    bg: "#CFFAFE",
-    darkBg: "#002030",
-    unit: "mins",
   },
   {
     key: "OTHER",
     label: "Other / Default",
     sub: "Any unclassified visitor type",
     icon: "users",
-    color: "#6B7280",
-    bg: "#F3F4F6",
-    darkBg: "#1C1C1E",
-    unit: "hrs",
   },
 ];
 
-// Quick-select preset buttons per type
-const PRESETS = {
+const PRESETS: Record<VisitorTypeKey, number[]> = {
   DELIVERY: [5, 10, 15, 20, 30],
   GUEST: [60, 120, 240, 360, 480],
   STAFF: [120, 240, 360, 480, 600],
@@ -89,8 +82,7 @@ const PRESETS = {
   OTHER: [60, 120, 240, 360, 480],
 };
 
-// Step sizes for +/- buttons
-const STEPS = {
+const STEPS: Record<VisitorTypeKey, number> = {
   DELIVERY: 5,
   GUEST: 30,
   STAFF: 30,
@@ -98,25 +90,34 @@ const STEPS = {
   OTHER: 30,
 };
 
-// Min / Max (minutes)
 const MIN_LIMIT = 5;
-const MAX_LIMIT = 1440; // 24hrs
+const MAX_LIMIT = 1440; // 24 hrs
+
+function toInputMap(source: OverstayLimits): Record<VisitorTypeKey, string> {
+  return {
+    DELIVERY: String(source.DELIVERY),
+    GUEST: String(source.GUEST),
+    STAFF: String(source.STAFF),
+    CAB_AUTO: String(source.CAB_AUTO),
+    OTHER: String(source.OTHER),
+  };
+}
 
 export default function OverstaySettings() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const textColor = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
-  const muted = isDark ? "#8E8E93" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1C1C1E" : "#FFFFFF";
-  const pageBg = isDark ? "#111111" : "#F2F2F7";
+  const c = useThemeColors();
+  const { horizontalPadding, contentMaxWidth, isCompact } = useResponsive();
   const insets = useSafeAreaInsets();
+  const queryClient = useQueryClient();
 
-  const [limits, setLimits] = useState({ ...DEFAULT_OVERSTAY_LIMITS });
-  const [original, setOriginal] = useState({ ...DEFAULT_OVERSTAY_LIMITS });
-  const [inputVals, setInputVals] = useState<Record<string, string>>({});
+  const [limits, setLimits] = useState<OverstayLimits>({
+    ...DEFAULT_OVERSTAY_LIMITS,
+  });
+  const [original, setOriginal] = useState<OverstayLimits>({
+    ...DEFAULT_OVERSTAY_LIMITS,
+  });
+  const [inputVals, setInputVals] = useState<Record<VisitorTypeKey, string>>(
+    () => toInputMap(DEFAULT_OVERSTAY_LIMITS),
+  );
 
   const { toast, showSuccess, showError, hideToast } = useToast();
 
@@ -130,28 +131,27 @@ export default function OverstaySettings() {
     if (!fetchedLimits) return;
     setLimits(fetchedLimits);
     setOriginal(fetchedLimits);
-    const iv: Record<string, string> = {};
-    Object.entries(fetchedLimits).forEach(([k, v]) => {
-      iv[k] = String(v);
-    });
-    setInputVals(iv);
+    setInputVals(toInputMap(fetchedLimits));
   }, [fetchedLimits]);
 
-  // ── Helpers ────────────────────────────────────────────────
-  const setLimit = (key: string, val: number) => {
+  const setLimit = (key: VisitorTypeKey, val: number) => {
     const clamped = Math.max(MIN_LIMIT, Math.min(MAX_LIMIT, val));
-    setLimits((p) => ({ ...p, [key]: clamped }));
-    setInputVals((p) => ({ ...p, [key]: String(clamped) }));
+    setLimits((prev) => ({ ...prev, [key]: clamped }));
+    setInputVals((prev) => ({ ...prev, [key]: String(clamped) }));
   };
 
-  const handleInputChange = (key: string, text: string) => {
-    setInputVals((p) => ({ ...p, [key]: text }));
+  const handleInputChange = (key: VisitorTypeKey, text: string) => {
+    const digitsOnly = text.replace(/[^0-9]/g, "");
+    setInputVals((prev) => ({ ...prev, [key]: digitsOnly }));
   };
 
-  const handleInputBlur = (key: string) => {
+  const handleInputBlur = (key: VisitorTypeKey) => {
     const num = parseInt(inputVals[key], 10);
-    if (!isNaN(num)) setLimit(key, num);
-    else setInputVals((p) => ({ ...p, [key]: String(limits[key]) }));
+    if (!Number.isNaN(num)) {
+      setLimit(key, num);
+    } else {
+      setInputVals((prev) => ({ ...prev, [key]: String(limits[key]) }));
+    }
   };
 
   const hasChanges = JSON.stringify(limits) !== JSON.stringify(original);
@@ -161,6 +161,7 @@ export default function OverstaySettings() {
     onSuccess: (result) => {
       if (result.ok) {
         setOriginal({ ...limits });
+        queryClient.setQueryData(["admin", "overstayLimits"], { ...limits });
         showSuccess("Overstay limits saved successfully!");
       } else {
         showError(result.error || "Failed to save. Please try again.");
@@ -173,424 +174,438 @@ export default function OverstaySettings() {
 
   const handleReset = () => {
     setLimits({ ...DEFAULT_OVERSTAY_LIMITS });
-    const iv: Record<string, string> = {};
-    Object.entries(DEFAULT_OVERSTAY_LIMITS).forEach(([k, v]) => {
-      iv[k] = String(v);
-    });
-    setInputVals(iv);
+    setInputVals(toInputMap(DEFAULT_OVERSTAY_LIMITS));
   };
+
+  const saveHeaderAction = (
+    <Pressable
+      onPress={handleSave}
+      disabled={saveMutation.isPending || !hasChanges}
+      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+      style={({ pressed }) => [
+        styles.headerSaveBtn,
+        {
+          backgroundColor: hasChanges ? c.tint : c.fieldBg,
+          borderColor: hasChanges ? c.tint : c.borderCol,
+          opacity: pressed && hasChanges ? 0.85 : 1,
+        },
+      ]}
+    >
+      {saveMutation.isPending ? (
+        <ActivityIndicator size="small" color={c.btnTextColor} />
+      ) : (
+        <>
+          <Feather
+            name="save"
+            size={14}
+            color={hasChanges ? c.btnTextColor : c.muted}
+          />
+          <Text
+            style={[
+              styles.headerSaveText,
+              { color: hasChanges ? c.btnTextColor : c.muted },
+            ]}
+          >
+            Save
+          </Text>
+        </>
+      )}
+    </Pressable>
+  );
 
   if (loading) {
     return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: pageBg,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <ActivityIndicator size="large" color={tint} />
-        <Text style={{ color: muted, marginTop: 12, fontSize: 14 }}>
-          Loading settings...
-        </Text>
+      <View style={[styles.screen, { backgroundColor: c.bg }]}>
+        <ScreenHeader
+          title="Overstay Limits"
+          subtitle="Set allowed time per visitor type"
+        />
+        <ScrollView
+          contentContainerStyle={{
+            padding: horizontalPadding,
+            paddingBottom: insets.bottom + 32,
+          }}
+          showsVerticalScrollIndicator={false}
+        >
+          <View
+            style={[
+              styles.contentInner,
+              { maxWidth: contentMaxWidth, alignSelf: "center" },
+            ]}
+          >
+            <SkeletonCard />
+            <SkeletonCard />
+            <SkeletonCard />
+            <SkeletonCard />
+          </View>
+        </ScrollView>
       </View>
     );
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: pageBg }}>
-      {/* ── Header ── */}
-      <View
-        style={[
-          styles.header,
-          {
-            paddingTop: Math.max(insets.top, 16),
-            backgroundColor: pageBg,
-            borderBottomColor: borderCol,
-          },
-        ]}
+    <View style={[styles.screen, { backgroundColor: c.bg }]}>
+      <ScreenHeader
+        title="Overstay Limits"
+        subtitle="Set allowed time per visitor type"
+        rightElement={saveHeaderAction}
+      />
+
+      <KeyboardAvoidingView
+        style={styles.screen}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
-        <View style={styles.headerLeft}>
-          <TouchableOpacity
-            onPress={() => router.back()}
-            style={[
-              styles.backBtn,
-              { borderColor: borderCol, backgroundColor: cardBg },
-            ]}
-          >
-            <Feather name="arrow-left" size={18} color={textColor} />
-          </TouchableOpacity>
-          <View>
-            <Text style={[styles.headerTitle, { color: textColor }]}>
-              Overstay Limits
-            </Text>
-            <Text style={[styles.headerSub, { color: muted }]}>
-              Set allowed time per visitor type
-            </Text>
-          </View>
-        </View>
-
-        {/* Save button */}
-        <TouchableOpacity
-          onPress={handleSave}
-          disabled={saveMutation.isPending || !hasChanges}
-          style={[
-            styles.saveBtn,
-            {
-              backgroundColor: hasChanges
-                ? tint
-                : isDark
-                  ? "#2C2C2E"
-                  : "#E2E8F0",
-              opacity: saveMutation.isPending ? 0.7 : 1,
-            },
-          ]}
+        <ScrollView
+          contentContainerStyle={{
+            paddingHorizontal: horizontalPadding,
+            paddingTop: 14,
+            paddingBottom: insets.bottom + 36,
+          }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
-          {saveMutation.isPending ? (
-            <ActivityIndicator size="small" color="#fff" />
-          ) : (
-            <>
-              <Feather
-                name="save"
-                size={14}
-                color={hasChanges ? "#fff" : muted}
-              />
-              <Text
-                style={[
-                  styles.saveBtnText,
-                  { color: hasChanges ? "#fff" : muted },
-                ]}
-              >
-                Save
-              </Text>
-            </>
-          )}
-        </TouchableOpacity>
-      </View>
-
-      <ScrollView
-        contentContainerStyle={{
-          padding: 16,
-          paddingBottom: insets.bottom + 40,
-          gap: 12,
-        }}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Info banner */}
-        <View
-          style={[
-            styles.infoBanner,
-            {
-              backgroundColor: isDark ? "#0A1E40" : "#EFF6FF",
-              borderColor: isDark ? "#1E40AF" : "#BFDBFE",
-            },
-          ]}
-        >
-          <Feather name="info" size={16} color="#3B82F6" />
-          <Text
-            style={[
-              styles.infoBannerText,
-              { color: isDark ? "#93C5FD" : "#1E40AF" },
-            ]}
-          >
-            Changes apply immediately to all new overstay checks. Existing
-            alerts are not affected.
-          </Text>
-        </View>
-
-        {/* Unsaved changes banner */}
-        {hasChanges && (
           <View
             style={[
-              styles.changesBanner,
-              {
-                backgroundColor: isDark ? "#1C1400" : "#FFFBEB",
-                borderColor: isDark ? "#92400E" : "#FCD34D",
-              },
+              styles.contentInner,
+              { maxWidth: contentMaxWidth, alignSelf: "center" },
             ]}
           >
-            <Feather name="alert-triangle" size={14} color="#F59E0B" />
-            <Text
-              style={[
-                styles.changesBannerText,
-                { color: isDark ? "#FCD34D" : "#92400E" },
-              ]}
-            >
-              You have unsaved changes
-            </Text>
-            <TouchableOpacity onPress={handleReset}>
-              <Text
-                style={{ fontSize: 12, fontWeight: "700", color: "#F59E0B" }}
-              >
-                Reset
-              </Text>
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {/* Type cards */}
-        {TYPES.map((t) => {
-          const val = limits[t.key] ?? DEFAULT_OVERSTAY_LIMITS[t.key];
-          const step = STEPS[t.key];
-          const presets = PRESETS[t.key];
-          const changed = val !== original[t.key];
-
-          return (
+            {/* Info notice */}
             <View
-              key={t.key}
               style={[
-                styles.card,
+                styles.infoBanner,
                 {
-                  backgroundColor: cardBg,
-                  borderColor: changed ? t.color + "60" : borderCol,
-                  borderLeftWidth: changed ? 4 : 1,
-                  borderLeftColor: changed ? t.color : borderCol,
+                  backgroundColor: c.tintSoft,
+                  borderColor: c.tint + "2A",
                 },
               ]}
             >
-              {/* Card header */}
-              <View style={styles.cardHeader}>
-                <View
-                  style={[
-                    styles.typeIcon,
-                    { backgroundColor: isDark ? t.darkBg : t.bg },
-                  ]}
-                >
-                  <Feather name={t.icon} size={20} color={t.color} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 8,
-                    }}
-                  >
-                    <Text style={[styles.typeLabel, { color: textColor }]}>
-                      {t.label}
-                    </Text>
-                    {changed && (
-                      <View
-                        style={[
-                          styles.changedBadge,
-                          { backgroundColor: isDark ? t.darkBg : t.bg },
-                        ]}
-                      >
-                        <Text
-                          style={[styles.changedBadgeText, { color: t.color }]}
-                        >
-                          Edited
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                  <Text style={[styles.typeSub, { color: muted }]}>
-                    {t.sub}
-                  </Text>
-                </View>
-                {/* Current value display */}
-                <View
-                  style={[
-                    styles.currentVal,
-                    { backgroundColor: isDark ? t.darkBg : t.bg },
-                  ]}
-                >
-                  <Text style={[styles.currentValText, { color: t.color }]}>
-                    {formatDuration(val)}
-                  </Text>
-                </View>
-              </View>
+              <Feather
+                name="info"
+                size={15}
+                color={c.tintText}
+                style={{ marginTop: 2 }}
+              />
+              <Text style={[styles.infoBannerText, { color: c.textSecondary }]}>
+                Changes apply immediately to new overstay checks. Existing active
+                alerts remain unaffected.
+              </Text>
+            </View>
 
-              {/* +/- stepper with text input */}
+            {/* Unsaved changes bar */}
+            {hasChanges && (
               <View
                 style={[
-                  styles.stepperRow,
+                  styles.changesBanner,
                   {
-                    backgroundColor: isDark ? "#2C2C2E" : "#F8FAFC",
-                    borderColor: borderCol,
+                    backgroundColor: c.cardBg,
+                    borderColor: c.warning + "66",
                   },
                 ]}
               >
-                {/* Minus */}
-                <TouchableOpacity
-                  onPress={() => setLimit(t.key, val - step)}
-                  disabled={val <= MIN_LIMIT}
+                <View
                   style={[
-                    styles.stepBtn,
-                    {
-                      backgroundColor:
-                        val <= MIN_LIMIT
-                          ? "transparent"
-                          : isDark
-                            ? t.darkBg
-                            : t.bg,
-                      borderColor:
-                        val <= MIN_LIMIT ? borderCol : t.color + "40",
-                    },
+                    styles.changesIconWrap,
+                    { backgroundColor: c.warning + "1A" },
                   ]}
                 >
-                  <Feather
-                    name="minus"
-                    size={18}
-                    color={val <= MIN_LIMIT ? muted : t.color}
-                  />
-                </TouchableOpacity>
-
-                {/* Manual input */}
-                <View style={styles.stepInputWrap}>
-                  <TextInput
-                    style={[styles.stepInput, { color: textColor }]}
-                    value={inputVals[t.key] ?? String(val)}
-                    onChangeText={(text) => handleInputChange(t.key, text)}
-                    onBlur={() => handleInputBlur(t.key)}
-                    keyboardType="number-pad"
-                    selectTextOnFocus
-                  />
-                  <Text style={[styles.stepUnit, { color: muted }]}>
-                    minutes
-                  </Text>
+                  <Feather name="alert-circle" size={14} color={c.warning} />
                 </View>
-
-                {/* Plus */}
+                <Text
+                  style={[styles.changesBannerText, { color: c.text }]}
+                  numberOfLines={1}
+                >
+                  Unsaved changes
+                </Text>
                 <TouchableOpacity
-                  onPress={() => setLimit(t.key, val + step)}
-                  disabled={val >= MAX_LIMIT}
+                  onPress={handleReset}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   style={[
-                    styles.stepBtn,
-                    {
-                      backgroundColor:
-                        val >= MAX_LIMIT
-                          ? "transparent"
-                          : isDark
-                            ? t.darkBg
-                            : t.bg,
-                      borderColor:
-                        val >= MAX_LIMIT ? borderCol : t.color + "40",
-                    },
+                    styles.inlineResetBtn,
+                    { backgroundColor: c.fieldBg, borderColor: c.borderCol },
                   ]}
                 >
-                  <Feather
-                    name="plus"
-                    size={18}
-                    color={val >= MAX_LIMIT ? muted : t.color}
-                  />
+                  <Text style={[styles.inlineResetText, { color: c.text }]}>
+                    Reset
+                  </Text>
                 </TouchableOpacity>
               </View>
+            )}
 
-              {/* Quick-select preset chips */}
-              <View style={styles.presetsRow}>
-                <Text style={[styles.presetsLabel, { color: muted }]}>
-                  Quick:
-                </Text>
-                {presets.map((p) => (
-                  <TouchableOpacity
-                    key={p}
-                    onPress={() => setLimit(t.key, p)}
+            {/* Visitor type limit cards */}
+            {TYPES.map((t) => {
+              const val = limits[t.key] ?? DEFAULT_OVERSTAY_LIMITS[t.key];
+              const step = STEPS[t.key];
+              const presets = PRESETS[t.key];
+              const changed = val !== original[t.key];
+
+              return (
+                <View
+                  key={t.key}
+                  style={[
+                    styles.card,
+                    c.cardShadow,
+                    {
+                      backgroundColor: c.cardBg,
+                      borderColor: changed ? c.tint : c.borderCol,
+                    },
+                  ]}
+                >
+                  {/* Card header */}
+                  <View style={styles.cardHeader}>
+                    <View
+                      style={[
+                        styles.typeIcon,
+                        {
+                          backgroundColor: changed ? c.tintSoft : c.fieldBg,
+                          borderColor: changed ? c.tint + "30" : c.borderCol,
+                        },
+                      ]}
+                    >
+                      <Feather
+                        name={t.icon}
+                        size={18}
+                        color={changed ? c.tintText : c.textSecondary}
+                      />
+                    </View>
+
+                    <View style={styles.typeTitleCol}>
+                      <View style={styles.typeLabelRow}>
+                        <Text
+                          style={[styles.typeLabel, { color: c.text }]}
+                          numberOfLines={1}
+                        >
+                          {t.label}
+                        </Text>
+                        {changed && (
+                          <View
+                            style={[
+                              styles.changedBadge,
+                              { backgroundColor: c.tintSoft },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.changedBadgeText,
+                                { color: c.tintText },
+                              ]}
+                            >
+                              Edited
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                      <Text
+                        style={[styles.typeSub, { color: c.muted }]}
+                        numberOfLines={2}
+                      >
+                        {t.sub}
+                      </Text>
+                    </View>
+
+                    <View
+                      style={[
+                        styles.currentVal,
+                        {
+                          backgroundColor: changed ? c.tintSoft : c.fieldBg,
+                          borderColor: changed ? c.tint + "35" : c.borderCol,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.currentValText,
+                          { color: changed ? c.tintText : c.text },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {formatDuration(val)}
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* Stepper control */}
+                  <View
                     style={[
-                      styles.presetChip,
+                      styles.stepperRow,
                       {
-                        backgroundColor:
-                          val === p ? t.color : isDark ? t.darkBg : t.bg,
-                        borderColor:
-                          val === p ? t.color : isDark ? t.darkBg : t.bg,
+                        backgroundColor: c.fieldBg,
+                        borderColor: c.borderCol,
                       },
                     ]}
                   >
-                    <Text
+                    <TouchableOpacity
+                      onPress={() => setLimit(t.key, val - step)}
+                      disabled={val <= MIN_LIMIT}
+                      accessibilityLabel={`Decrease ${t.label} limit`}
                       style={[
-                        styles.presetChipText,
-                        { color: val === p ? "#fff" : t.color },
+                        styles.stepBtn,
+                        {
+                          backgroundColor: c.cardBg,
+                          borderColor: c.borderCol,
+                          opacity: val <= MIN_LIMIT ? 0.4 : 1,
+                        },
                       ]}
                     >
-                      {formatDuration(p)}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
+                      <Feather name="minus" size={17} color={c.text} />
+                    </TouchableOpacity>
 
-              {/* Original value hint */}
-              {changed && (
-                <View
-                  style={[styles.originalHint, { borderTopColor: borderCol }]}
-                >
-                  <Feather name="rotate-ccw" size={11} color={muted} />
-                  <Text style={[styles.originalHintText, { color: muted }]}>
-                    Original: {formatDuration(original[t.key])}
-                  </Text>
-                  <TouchableOpacity
-                    onPress={() => setLimit(t.key, original[t.key])}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 11,
-                        fontWeight: "700",
-                        color: t.color,
-                      }}
+                    <View style={styles.stepInputWrap}>
+                      <TextInput
+                        style={[
+                          styles.stepInput,
+                          { color: c.text, fontSize: isCompact ? 20 : 22 },
+                        ]}
+                        value={inputVals[t.key] ?? String(val)}
+                        onChangeText={(text) => handleInputChange(t.key, text)}
+                        onBlur={() => handleInputBlur(t.key)}
+                        keyboardType="number-pad"
+                        selectTextOnFocus
+                        maxLength={4}
+                      />
+                      <Text style={[styles.stepUnit, { color: c.muted }]}>
+                        minutes
+                      </Text>
+                    </View>
+
+                    <TouchableOpacity
+                      onPress={() => setLimit(t.key, val + step)}
+                      disabled={val >= MAX_LIMIT}
+                      accessibilityLabel={`Increase ${t.label} limit`}
+                      style={[
+                        styles.stepBtn,
+                        {
+                          backgroundColor: c.cardBg,
+                          borderColor: c.borderCol,
+                          opacity: val >= MAX_LIMIT ? 0.4 : 1,
+                        },
+                      ]}
                     >
-                      Undo
+                      <Feather name="plus" size={17} color={c.text} />
+                    </TouchableOpacity>
+                  </View>
+
+                  {/* Quick presets */}
+                  <View style={styles.presetsSection}>
+                    <Text style={[styles.presetsLabel, { color: c.muted }]}>
+                      Quick select
                     </Text>
-                  </TouchableOpacity>
+                    <View style={styles.presetsRow}>
+                      {presets.map((p) => {
+                        const active = val === p;
+                        return (
+                          <TouchableOpacity
+                            key={p}
+                            onPress={() => setLimit(t.key, p)}
+                            style={[
+                              styles.presetChip,
+                              {
+                                backgroundColor: active ? c.tint : c.fieldBg,
+                                borderColor: active ? c.tint : c.borderCol,
+                              },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.presetChipText,
+                                {
+                                  color: active
+                                    ? c.btnTextColor
+                                    : c.textSecondary,
+                                },
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {formatDuration(p)}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </View>
+
+                  {/* Undo row when modified */}
+                  {changed && (
+                    <View
+                      style={[
+                        styles.originalHint,
+                        { borderTopColor: c.borderCol },
+                      ]}
+                    >
+                      <Feather name="rotate-ccw" size={12} color={c.muted} />
+                      <Text
+                        style={[styles.originalHintText, { color: c.muted }]}
+                        numberOfLines={1}
+                      >
+                        Saved: {formatDuration(original[t.key])}
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() => setLimit(t.key, original[t.key])}
+                        hitSlop={{ top: 6, bottom: 6, left: 8, right: 8 }}
+                      >
+                        <Text
+                          style={[styles.undoText, { color: c.tintText }]}
+                        >
+                          Undo
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
                 </View>
-              )}
-            </View>
-          );
-        })}
+              );
+            })}
 
-        {/* Reset to defaults card */}
-        <TouchableOpacity
-          onPress={handleReset}
-          style={[
-            styles.resetCard,
-            {
-              backgroundColor: isDark ? "#1C1C1E" : "#FFF",
-              borderColor: borderCol,
-            },
-          ]}
-        >
-          <View
-            style={[
-              styles.resetIcon,
-              { backgroundColor: isDark ? "#2C2C2E" : "#F1F5F9" },
-            ]}
-          >
-            <Feather name="rotate-ccw" size={18} color={muted} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.resetLabel, { color: textColor }]}>
-              Reset to Defaults
-            </Text>
-            <Text style={[styles.resetSub, { color: muted }]}>
-              Delivery 10m · Guest 4h · Staff 10h · Cab 15m
-            </Text>
-          </View>
-          <Feather name="chevron-right" size={16} color={muted} />
-        </TouchableOpacity>
+            {/* Reset to defaults */}
+            <TouchableOpacity
+              onPress={handleReset}
+              activeOpacity={0.75}
+              style={[
+                styles.resetCard,
+                c.cardShadow,
+                {
+                  backgroundColor: c.cardBg,
+                  borderColor: c.borderCol,
+                },
+              ]}
+            >
+              <View
+                style={[
+                  styles.resetIcon,
+                  { backgroundColor: c.fieldBg, borderColor: c.borderCol },
+                ]}
+              >
+                <Feather name="rotate-ccw" size={16} color={c.textSecondary} />
+              </View>
+              <View style={styles.resetBody}>
+                <Text style={[styles.resetLabel, { color: c.text }]}>
+                  Reset to Defaults
+                </Text>
+                <Text
+                  style={[styles.resetSub, { color: c.muted }]}
+                  numberOfLines={2}
+                >
+                  Delivery 10m · Guest 4h · Staff 10h · Cab 15m · Other 2h
+                </Text>
+              </View>
+              <Feather name="chevron-right" size={16} color={c.muted} />
+            </TouchableOpacity>
 
-        {/* Bottom save button */}
-        {hasChanges && (
-          <TouchableOpacity
-            onPress={handleSave}
-            disabled={saveMutation.isPending}
-            style={[
-              styles.bottomSaveBtn,
-              {
-                backgroundColor: tint,
-                opacity: saveMutation.isPending ? 0.7 : 1,
-              },
-            ]}
-          >
-            {saveMutation.isPending ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <>
-                <Feather name="save" size={16} color="#fff" />
-                <Text style={styles.bottomSaveBtnText}>Save All Changes</Text>
-              </>
+            {/* Primary Save CTA when edited */}
+            {hasChanges && (
+              <LoadingButton
+                label="Save All Changes"
+                loadingLabel="Saving limits..."
+                icon="save"
+                bgColor={c.tint}
+                textColor={c.btnTextColor}
+                loading={saveMutation.isPending}
+                onPress={handleSave}
+                style={{ marginTop: 4 }}
+              />
             )}
-          </TouchableOpacity>
-        )}
-      </ScrollView>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
 
       <Toast {...toast} onHide={hideToast} />
     </View>
@@ -598,116 +613,191 @@ export default function OverstaySettings() {
 }
 
 const styles = StyleSheet.create({
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingBottom: 14,
-    borderBottomWidth: 1,
+  screen: {
+    flex: 1,
   },
-  headerLeft: { flexDirection: "row", alignItems: "center", gap: 12 },
-  backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
-    borderWidth: 1,
+  contentInner: {
+    width: "100%",
+    gap: 12,
+  },
+  headerSaveBtn: {
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-  },
-  headerTitle: { fontSize: 20, fontWeight: "800", letterSpacing: -0.3 },
-  headerSub: { fontSize: 12, marginTop: 1 },
-  saveBtn: {
-    flexDirection: "row",
-    alignItems: "center",
     gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderRadius: 20,
+    minHeight: 38,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
   },
-  saveBtnText: { fontSize: 13, fontWeight: "700" },
+  headerSaveText: {
+    fontSize: 13,
+    fontWeight: "700",
+  },
   infoBanner: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 10,
-    padding: 14,
+    padding: 13,
     borderRadius: 14,
     borderWidth: 1,
   },
-  infoBannerText: { fontSize: 13, flex: 1, lineHeight: 20 },
+  infoBannerText: {
+    fontSize: 12.5,
+    flex: 1,
+    lineHeight: 19,
+  },
   changesBanner: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    padding: 12,
-    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 14,
     borderWidth: 1,
   },
-  changesBannerText: { fontSize: 13, fontWeight: "600", flex: 1 },
+  changesIconWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  changesBannerText: {
+    fontSize: 13,
+    fontWeight: "600",
+    flex: 1,
+  },
+  inlineResetBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  inlineResetText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
   card: {
     borderRadius: 16,
     borderWidth: 1,
     padding: 16,
-    gap: 14,
-    overflow: "hidden",
+    gap: 12,
   },
-  cardHeader: { flexDirection: "row", alignItems: "center", gap: 12 },
-  typeIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  typeLabel: { fontSize: 15, fontWeight: "700" },
-  typeSub: { fontSize: 12, marginTop: 2 },
-  changedBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8 },
-  changedBadgeText: { fontSize: 10, fontWeight: "700" },
-  currentVal: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12 },
-  currentValText: { fontSize: 14, fontWeight: "800" },
-  stepperRow: {
+  cardHeader: {
     flexDirection: "row",
     alignItems: "center",
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 6,
-    gap: 6,
+    gap: 12,
   },
-  stepBtn: {
-    width: 44,
-    height: 44,
+  typeIcon: {
+    width: 42,
+    height: 42,
     borderRadius: 12,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
+    flexShrink: 0,
   },
-  stepInputWrap: { flex: 1, alignItems: "center" },
-  stepInput: {
-    fontSize: 26,
-    fontWeight: "800",
-    textAlign: "center",
-    minWidth: 80,
+  typeTitleCol: {
+    flex: 1,
+    minWidth: 0,
   },
-  stepUnit: { fontSize: 11, fontWeight: "500", marginTop: 2 },
-  presetsRow: {
+  typeLabelRow: {
     flexDirection: "row",
     alignItems: "center",
-    flexWrap: "wrap",
     gap: 8,
+    flexWrap: "wrap",
+  },
+  typeLabel: {
+    fontSize: 15,
+    fontWeight: "700",
+    flexShrink: 1,
+  },
+  typeSub: {
+    fontSize: 12,
+    marginTop: 2,
+    lineHeight: 17,
+  },
+  changedBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  changedBadgeText: {
+    fontSize: 10.5,
+    fontWeight: "700",
+  },
+  currentVal: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+    flexShrink: 0,
+  },
+  currentValText: {
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  stepperRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 6,
+    gap: 8,
+  },
+  stepBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stepInputWrap: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 2,
+  },
+  stepInput: {
+    fontWeight: "700",
+    textAlign: "center",
+    minWidth: 72,
+    paddingVertical: 0,
+  },
+  stepUnit: {
+    fontSize: 11,
+    fontWeight: "500",
+    marginTop: 1,
+  },
+  presetsSection: {
+    gap: 6,
   },
   presetsLabel: {
     fontSize: 11,
     fontWeight: "600",
-    textTransform: "uppercase",
-    letterSpacing: 0.4,
+    letterSpacing: 0.3,
+  },
+  presetsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
   },
   presetChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20,
+    flexGrow: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
     borderWidth: 1,
+    minHeight: 34,
   },
-  presetChipText: { fontSize: 12, fontWeight: "700" },
+  presetChipText: {
+    fontSize: 12,
+    fontWeight: "600",
+  },
   originalHint: {
     flexDirection: "row",
     alignItems: "center",
@@ -715,31 +805,41 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     borderTopWidth: 1,
   },
-  originalHintText: { fontSize: 11, color: "#6B7280", flex: 1 },
+  originalHintText: {
+    fontSize: 11.5,
+    flex: 1,
+  },
+  undoText: {
+    fontSize: 12,
+    fontWeight: "700",
+  },
   resetCard: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 14,
+    gap: 12,
     borderRadius: 16,
     borderWidth: 1,
-    padding: 16,
+    padding: 15,
   },
   resetIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
-  resetLabel: { fontSize: 14, fontWeight: "600" },
-  resetSub: { fontSize: 12, marginTop: 2 },
-  bottomSaveBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-    borderRadius: 16,
-    paddingVertical: 16,
+  resetBody: {
+    flex: 1,
+    minWidth: 0,
   },
-  bottomSaveBtnText: { fontSize: 16, fontWeight: "800", color: "#fff" },
+  resetLabel: {
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  resetSub: {
+    fontSize: 12,
+    marginTop: 2,
+    lineHeight: 17,
+  },
 });

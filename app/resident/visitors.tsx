@@ -17,6 +17,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -718,15 +719,19 @@ export default function Visitors() {
         transparent
         onRequestClose={() => setShowNew(false)}
       >
-        <View
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
           style={{
             flex: 1,
-            backgroundColor: "rgba(0,0,0,0.5)",
+            backgroundColor: "rgba(2,6,23,0.58)",
             justifyContent: "flex-end",
+            alignItems: "center",
           }}
         >
           <ScrollView
             style={{
+              width: "100%",
+              maxWidth: 520,
               backgroundColor: cardBg,
               borderTopLeftRadius: 24,
               borderTopRightRadius: 24,
@@ -985,6 +990,56 @@ export default function Visitors() {
               </View>
             </View>
 
+            {Platform.OS === "ios" && showDatePicker && (
+              <View style={{ backgroundColor: fieldBg, borderRadius: 14, padding: 10, marginBottom: 12 }}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+                  <Text style={{ fontSize: 13, fontWeight: "700", color: text }}>Expected Date</Text>
+                  <Pressable onPress={() => setShowDatePicker(false)}>
+                    <Text style={{ fontSize: 13, fontWeight: "700", color: tint }}>Done</Text>
+                  </Pressable>
+                </View>
+                <DateTimePicker
+                  value={new Date(expectedDate + "T00:00:00")}
+                  mode="date"
+                  display="spinner"
+                  onChange={(_e, d) => {
+                    if (d) {
+                      const p = (n: number) => String(n).padStart(2, "0");
+                      setExpectedDate(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`);
+                    }
+                  }}
+                />
+              </View>
+            )}
+            {Platform.OS === "ios" && showTimePicker && (
+              <View style={{ backgroundColor: fieldBg, borderRadius: 14, padding: 10, marginBottom: 12 }}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+                  <Text style={{ fontSize: 13, fontWeight: "700", color: text }}>Expected Time</Text>
+                  <Pressable onPress={() => setShowTimePicker(false)}>
+                    <Text style={{ fontSize: 13, fontWeight: "700", color: tint }}>Done</Text>
+                  </Pressable>
+                </View>
+                <DateTimePicker
+                  value={(() => {
+                    const [h, m] = expectedTime.split(":").map(Number);
+                    const d = new Date();
+                    d.setHours(h, m, 0);
+                    return d;
+                  })()}
+                  mode="time"
+                  display="spinner"
+                  is24Hour
+                  onChange={(_e, d) => {
+                    if (d) {
+                      setExpectedTime(
+                        `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`,
+                      );
+                    }
+                  }}
+                />
+              </View>
+            )}
+
             <Pressable
               onPress={createVisitor}
               disabled={submitting}
@@ -997,17 +1052,17 @@ export default function Visitors() {
               })}
             >
               {submitting ? (
-                <ActivityIndicator color={isDark ? "#11181C" : "#fff"} size="small" />
+                <ActivityIndicator color="#fff" size="small" />
               ) : (
                 <Text
-                  style={{ fontSize: 15, fontWeight: "700", color: isDark ? "#11181C" : "#fff" }}
+                  style={{ fontSize: 15, fontWeight: "700", color: "#fff" }}
                 >
                   Send Invite
                 </Text>
               )}
             </Pressable>
           </ScrollView>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Date pickers */}
@@ -1033,39 +1088,6 @@ export default function Visitors() {
             if (e.type === "set" && d) {
               const p = (n: number) => String(n).padStart(2, "0");
               setTo(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`);
-            }
-          }}
-        />
-      )}
-      {Platform.OS === "ios" && showDatePicker && (
-        <DateTimePicker
-          value={new Date(expectedDate + "T00:00:00")}
-          mode="date"
-          onChange={(e, d) => {
-            setShowDatePicker(false);
-            if (e.type === "set" && d) {
-              const p = (n: number) => String(n).padStart(2, "0");
-              setExpectedDate(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`);
-            }
-          }}
-        />
-      )}
-      {Platform.OS === "ios" && showTimePicker && (
-        <DateTimePicker
-          value={(() => {
-            const [h, m] = expectedTime.split(":").map(Number);
-            const d = new Date();
-            d.setHours(h, m, 0);
-            return d;
-          })()}
-          mode="time"
-          is24Hour
-          onChange={(e, d) => {
-            setShowTimePicker(false);
-            if (e.type === "set" && d) {
-              setExpectedTime(
-                `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`,
-              );
             }
           }}
         />

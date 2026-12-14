@@ -1,6 +1,17 @@
 // @ts-nocheck
 import React, { useState } from "react";
-import { ScrollView, Text, View, Pressable, TextInput, Modal, Linking, ActivityIndicator } from "react-native";
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Linking,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -119,7 +130,7 @@ export default function Help() {
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
             {CONTACTS.map(c => (
               <Pressable key={c.title} onPress={() => handleContact(c.action)}
-                style={({ pressed }) => ({ width: "48%", backgroundColor: cardBg, borderRadius: 12, borderWidth: 1, borderColor: borderCol, padding: 12, flexDirection: "row", alignItems: "center", gap: 10, opacity: pressed ? 0.8 : 1 })}>
+                style={({ pressed }) => ({ flexGrow: 1, flexBasis: "45%", backgroundColor: cardBg, borderRadius: 12, borderWidth: 1, borderColor: borderCol, padding: 12, flexDirection: "row", alignItems: "center", gap: 10, opacity: pressed ? 0.8 : 1 })}>
                 <View style={{ width: 34, height: 34, borderRadius: 9, backgroundColor: c.color + "18", alignItems: "center", justifyContent: "center" }}>
                   <Feather name={c.icon} size={16} color={c.color} />
                 </View>
@@ -167,8 +178,15 @@ export default function Help() {
 
       {/* Support form modal */}
       <Modal visible={showForm} animationType="slide" transparent onRequestClose={() => setShowForm(false)}>
-        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end" }}>
-          <View style={{ backgroundColor: cardBg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: insets.bottom + 24, gap: 14 }}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={{ flex: 1, backgroundColor: "rgba(2,6,23,0.58)", justifyContent: "flex-end", alignItems: "center" }}
+        >
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            style={{ width: "100%", maxWidth: 540, maxHeight: "88%", backgroundColor: cardBg, borderTopLeftRadius: 24, borderTopRightRadius: 24 }}
+            contentContainerStyle={{ padding: 24, paddingBottom: insets.bottom + 24, gap: 14 }}
+          >
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
               <Text style={{ fontSize: 18, fontWeight: "700", color: text }}>Submit a Ticket</Text>
               <Pressable onPress={() => setShowForm(false)} style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: borderCol, alignItems: "center", justifyContent: "center" }}>
@@ -194,8 +212,8 @@ export default function Help() {
               style={({ pressed }) => ({ backgroundColor: pressed || sending ? tint + "CC" : tint, borderRadius: 12, padding: 14, alignItems: "center" })}>
               {sending ? <ActivityIndicator color="#fff" size="small" /> : <Text style={{ fontSize: 15, fontWeight: "700", color: "#fff" }}>Submit Ticket</Text>}
             </Pressable>
-          </View>
-        </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
       </Modal>
 
       <Toast {...toast} onHide={hideToast} />

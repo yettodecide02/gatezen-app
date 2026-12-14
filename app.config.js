@@ -1,23 +1,23 @@
 export default ({ config }) => ({
   ...config,
-  expo: {
-    name: "CGate",
-    slug: "gatezen-app",
-    version: "1.0.0",
-    orientation: "portrait",
-    icon: "./assets/images/icon.png",
-    scheme: "gatezenapp",
-    userInterfaceStyle: "automatic",
-    newArchEnabled: true,
-    ios: {
-      supportsTablet: true,
-      bundleIdentifier: "com.yettodecide.gatezenapp",
-      infoPlist: {
-        ITSAppUsesNonExemptEncryption: false,
-        NSMicrophoneUsageDescription:
-          "Allow $(PRODUCT_NAME) to access your microphone for intercom calls.",
-      },
+  name: "CGate",
+  slug: "gatezen-app",
+  version: "1.0.0",
+  orientation: "portrait",
+  icon: "./assets/images/icon.png",
+  scheme: "gatezenapp",
+  userInterfaceStyle: "automatic",
+  newArchEnabled: true,
+  ios: {
+    supportsTablet: true,
+    bundleIdentifier: "com.yettodecide.gatezenapp",
+    infoPlist: {
+      ITSAppUsesNonExemptEncryption: false,
+      NSMicrophoneUsageDescription:
+        "Allow $(PRODUCT_NAME) to access your microphone for intercom calls.",
+      UIBackgroundModes: ["audio", "remote-notification"],
     },
+  },
     android: {
       adaptiveIcon: {
         foregroundImage: "./assets/images/adaptive-icon.png",
@@ -115,5 +115,4 @@ export default ({ config }) => ({
       turnCredential:
         process.env.EXPO_PUBLIC_TURN_CREDENTIAL || "",
     },
-  },
 });

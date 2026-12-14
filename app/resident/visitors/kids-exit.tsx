@@ -1,14 +1,15 @@
 ﻿// @ts-nocheck
 import React, { useCallback, useEffect, useState, useMemo } from "react";
 import {
-  ScrollView,
-  Text,
-  View,
-  Pressable,
   ActivityIndicator,
-  TextInput,
+  KeyboardAvoidingView,
   Modal,
   Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import DateTimePicker, {
@@ -351,22 +352,27 @@ export default function KidPasses() {
         transparent
         onRequestClose={() => setShowCreateModal(false)}
       >
-        <View
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
           style={{
             flex: 1,
-            backgroundColor: "rgba(0,0,0,0.5)",
+            backgroundColor: "rgba(2,6,23,0.58)",
             justifyContent: "flex-end",
+            alignItems: "center",
           }}
         >
           <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 12 }}
             style={{
+              width: "100%",
+              maxWidth: 520,
               backgroundColor: cardBg,
               borderTopLeftRadius: 24,
               borderTopRightRadius: 24,
               paddingHorizontal: 20,
               paddingTop: 20,
               maxHeight: "90%",
-              paddingBottom: insets.bottom + 20,
             }}
           >
             <View
@@ -543,6 +549,79 @@ export default function KidPasses() {
                 </Pressable>
               </View>
             </View>
+            {Platform.OS === "ios" && showFromPicker && (
+              <View
+                style={{
+                  backgroundColor: fieldBg,
+                  borderRadius: 14,
+                  padding: 10,
+                  marginBottom: 12,
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: "row",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    marginBottom: 4,
+                  }}
+                >
+                  <Text style={{ fontSize: 13, fontWeight: "700", color: text }}>
+                    Valid From
+                  </Text>
+                  <Pressable onPress={() => setShowFromPicker(false)}>
+                    <Text style={{ fontSize: 13, fontWeight: "700", color: tint }}>
+                      Done
+                    </Text>
+                  </Pressable>
+                </View>
+                <DateTimePicker
+                  value={new Date(form.validFrom + "T00:00:00")}
+                  mode="date"
+                  display="spinner"
+                  onChange={(_e, d) => {
+                    if (d) setForm((p) => ({ ...p, validFrom: isoDate(d) }));
+                  }}
+                />
+              </View>
+            )}
+            {Platform.OS === "ios" && showToPicker && (
+              <View
+                style={{
+                  backgroundColor: fieldBg,
+                  borderRadius: 14,
+                  padding: 10,
+                  marginBottom: 12,
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: "row",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    marginBottom: 4,
+                  }}
+                >
+                  <Text style={{ fontSize: 13, fontWeight: "700", color: text }}>
+                    Valid To
+                  </Text>
+                  <Pressable onPress={() => setShowToPicker(false)}>
+                    <Text style={{ fontSize: 13, fontWeight: "700", color: tint }}>
+                      Done
+                    </Text>
+                  </Pressable>
+                </View>
+                <DateTimePicker
+                  value={new Date(form.validTo + "T00:00:00")}
+                  mode="date"
+                  display="spinner"
+                  minimumDate={new Date(form.validFrom + "T00:00:00")}
+                  onChange={(_e, d) => {
+                    if (d) setForm((p) => ({ ...p, validTo: isoDate(d) }));
+                  }}
+                />
+              </View>
+            )}
             <Pressable
               onPress={handleCreate}
               disabled={submitting}
@@ -566,32 +645,8 @@ export default function KidPasses() {
               )}
             </Pressable>
           </ScrollView>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
-
-      {Platform.OS === "ios" && showFromPicker && (
-        <DateTimePicker
-          value={new Date(form.validFrom + "T00:00:00")}
-          mode="date"
-          onChange={(e, d) => {
-            setShowFromPicker(false);
-            if (e.type === "set" && d)
-              setForm((p) => ({ ...p, validFrom: isoDate(d) }));
-          }}
-        />
-      )}
-      {Platform.OS === "ios" && showToPicker && (
-        <DateTimePicker
-          value={new Date(form.validTo + "T00:00:00")}
-          mode="date"
-          minimumDate={new Date(form.validFrom + "T00:00:00")}
-          onChange={(e, d) => {
-            setShowToPicker(false);
-            if (e.type === "set" && d)
-              setForm((p) => ({ ...p, validTo: isoDate(d) }));
-          }}
-        />
-      )}
       <Toast {...toast} onHide={hideToast} />
     </View>
   );

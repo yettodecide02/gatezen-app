@@ -202,7 +202,7 @@ export default function GatekeeperVisitors() {
           contentContainerStyle={{
             padding: 16,
             gap: 10,
-            paddingBottom: insets.bottom + 24,
+            paddingBottom: Math.max(insets.bottom, 10) + 92,
           }}
         >
           {activeTab === "visitors" ? (
@@ -264,20 +264,25 @@ export default function GatekeeperVisitors() {
                       >
                         <Feather name="user" size={18} color={sc.color} />
                       </View>
-                      <View style={{ flex: 1 }}>
+                      <View style={{ flex: 1, minWidth: 0 }}>
                         <View
                           style={{
                             flexDirection: "row",
                             alignItems: "center",
                             justifyContent: "space-between",
+                            gap: 8,
                           }}
                         >
                           <Text
                             style={{
-                              fontSize: 14,
+                              flex: 1,
+                              minWidth: 0,
+                              fontSize: 14.5,
                               fontWeight: "600",
                               color: text,
                             }}
+                            numberOfLines={1}
+                            ellipsizeMode="tail"
                           >
                             {v.name || v.visitorName || "Visitor"}
                           </Text>
@@ -287,6 +292,7 @@ export default function GatekeeperVisitors() {
                               paddingVertical: 3,
                               borderRadius: 8,
                               backgroundColor: sc.color + "20",
+                              flexShrink: 0,
                             }}
                           >
                             <Text
@@ -455,20 +461,25 @@ export default function GatekeeperVisitors() {
                     >
                       <Feather name="smile" size={18} color="#8B5CF6" />
                     </View>
-                    <View style={{ flex: 1 }}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
                       <View
                         style={{
                           flexDirection: "row",
                           alignItems: "center",
                           justifyContent: "space-between",
+                          gap: 8,
                         }}
                       >
                         <Text
                           style={{
-                            fontSize: 14,
+                            flex: 1,
+                            minWidth: 0,
+                            fontSize: 14.5,
                             fontWeight: "600",
                             color: text,
                           }}
+                          numberOfLines={1}
+                          ellipsizeMode="tail"
                         >
                           {p.childName || "Child"}
                         </Text>
@@ -478,6 +489,7 @@ export default function GatekeeperVisitors() {
                             paddingVertical: 3,
                             borderRadius: 8,
                             backgroundColor: sc.color + "20",
+                            flexShrink: 0,
                           }}
                         >
                           <Text

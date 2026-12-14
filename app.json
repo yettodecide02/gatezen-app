@@ -13,7 +13,8 @@
       "bundleIdentifier": "com.yettodecide.gatezenapp",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSMicrophoneUsageDescription": "Allow $(PRODUCT_NAME) to access your microphone for intercom calls."
+        "NSMicrophoneUsageDescription": "Allow $(PRODUCT_NAME) to access your microphone for intercom calls.",
+        "UIBackgroundModes": ["audio", "remote-notification"]
       }
     },
     "android": {

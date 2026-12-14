@@ -1,14 +1,14 @@
 ﻿// @ts-nocheck
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { ScrollView, Text, View, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useThemeColor } from "@/hooks/useThemeColor";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { getEnabledFeatures } from "@/lib/auth";
+import { useThemeColors } from "@/hooks/useThemeColors";
+import { useResponsive } from "@/hooks/useResponsive";
+import { useAppContext } from "@/contexts/AppContext";
+import ScreenHeader from "@/components/ScreenHeader";
 
-// featureKey: null → always visible; string → requires that feature
 const SECTIONS = [
   {
     title: "Visitors",
@@ -28,7 +28,7 @@ const SECTIONS = [
         key: "transport",
         featureKey: "VISITOR_MANAGEMENT",
         title: "Cab / Auto",
-        subtitle: "Book transportation",
+        subtitle: "Approve entry",
         icon: "truck",
         href: "/resident/visitors?visitorType=CAB_AUTO",
       },
@@ -62,13 +62,13 @@ const SECTIONS = [
     title: "Security",
     icon: "shield",
     color: "#EF4444",
-    featureKey: null, // always visible
+    featureKey: null,
     items: [
       {
         key: "call",
         featureKey: null,
         title: "Call Security",
-        subtitle: "Emergency contact",
+        subtitle: "Intercom & gate",
         icon: "phone-call",
         href: "/resident/security/call",
       },
@@ -84,7 +84,7 @@ const SECTIONS = [
         key: "guard",
         featureKey: null,
         title: "Guard Info",
-        subtitle: "Guard information",
+        subtitle: "Guard details",
         icon: "user-check",
         href: "/resident/security/guard",
       },
@@ -115,8 +115,8 @@ const SECTIONS = [
       {
         key: "emergency",
         featureKey: null,
-        title: "Emergency Numbers",
-        subtitle: "Important contacts",
+        title: "Emergency SOS",
+        subtitle: "Alerts & contacts",
         icon: "phone",
         href: "/resident/community/emergency",
       },
@@ -172,7 +172,7 @@ const SECTIONS = [
         key: "surveys",
         featureKey: "SURVEYS",
         title: "Surveys",
-        subtitle: "Share your feedback",
+        subtitle: "Share feedback",
         icon: "bar-chart-2",
         href: "/resident/surveys",
       },
@@ -180,7 +180,7 @@ const SECTIONS = [
         key: "polls",
         featureKey: "ELECTION_POLLS",
         title: "Election Polls",
-        subtitle: "Vote on community matters",
+        subtitle: "Community voting",
         icon: "check-square",
         href: "/resident/election-polls",
       },
@@ -221,21 +221,15 @@ const SECTIONS = [
 ];
 
 export default function QuickLinks() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const text = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
   const insets = useSafeAreaInsets();
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
-
-  const [enabledFeatures, setEnabledFeatures] = useState<string[]>([]);
-
-  useEffect(() => {
-    getEnabledFeatures().then(setEnabledFeatures);
-  }, []);
+  const { bg, cardBg, text, muted, borderCol, cardShadow } = useThemeColors();
+  const {
+    horizontalPadding,
+    contentMaxWidth,
+    actionColumns,
+    getGridItemWidth,
+  } = useResponsive();
+  const { enabledFeatures } = useAppContext();
 
   const visibleSections = SECTIONS.map((section) => ({
     ...section,
@@ -248,142 +242,117 @@ export default function QuickLinks() {
       section.items.length > 0,
   );
 
+  const itemWidth = getGridItemWidth(actionColumns, 10);
+
   return (
     <View style={{ flex: 1, backgroundColor: bg }}>
-      {/* Header */}
-      <View
-        style={{
-          paddingTop: Math.max(insets.top, 16),
-          paddingBottom: 14,
-          paddingHorizontal: 20,
-          backgroundColor: bg,
-          borderBottomWidth: 1,
-          borderBottomColor: borderCol,
-        }}
-      >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          <Pressable
-            onPress={() => router.back()}
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 18,
-              borderWidth: 1,
-              borderColor: borderCol,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Feather name="arrow-left" size={18} color={text} />
-          </Pressable>
-          <View>
-            <Text style={{ fontSize: 18, fontWeight: "700", color: text }}>
-              Services
-            </Text>
-            <Text style={{ fontSize: 12, color: muted }}>
-              All available features
-            </Text>
-          </View>
-        </View>
-      </View>
+      <ScreenHeader title="All Services" subtitle="Browse community features" />
 
       <ScrollView
         contentContainerStyle={{
-          padding: 16,
-          gap: 16,
-          paddingBottom: insets.bottom + 24,
+          paddingHorizontal: horizontalPadding,
+          paddingTop: 16,
+          paddingBottom: Math.max(insets.bottom, 16) + 20,
+          alignItems: "center",
         }}
         showsVerticalScrollIndicator={false}
       >
-        {visibleSections.map((section) => (
-          <View key={section.title}>
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 6,
-                marginBottom: 8,
-              }}
-            >
+        <View style={{ width: "100%", maxWidth: contentMaxWidth, gap: 20 }}>
+          {visibleSections.map((section) => (
+            <View key={section.title} style={{ gap: 10 }}>
               <View
                 style={{
-                  width: 22,
-                  height: 22,
-                  borderRadius: 6,
-                  backgroundColor: section.color + "20",
+                  flexDirection: "row",
                   alignItems: "center",
-                  justifyContent: "center",
+                  gap: 8,
                 }}
               >
-                <Feather name={section.icon} size={12} color={section.color} />
-              </View>
-              <Text
-                style={{
-                  fontSize: 12,
-                  fontWeight: "700",
-                  color: section.color,
-                  textTransform: "uppercase",
-                  letterSpacing: 0.6,
-                }}
-              >
-                {section.title}
-              </Text>
-            </View>
-            <View
-              style={{
-                backgroundColor: cardBg,
-                borderRadius: 14,
-                borderWidth: 1,
-                borderColor: borderCol,
-                overflow: "hidden",
-              }}
-            >
-              {section.items.map((item, idx) => (
-                <Pressable
-                  key={item.key}
-                  onPress={() => router.push(item.href)}
-                  style={({ pressed }) => ({
-                    flexDirection: "row",
+                <View
+                  style={{
+                    width: 24,
+                    height: 24,
+                    borderRadius: 8,
+                    backgroundColor: section.color + "1E",
                     alignItems: "center",
-                    padding: 13,
-                    gap: 12,
-                    backgroundColor: pressed
-                      ? isDark
-                        ? "#222"
-                        : "#F8FAFC"
-                      : "transparent",
-                    borderTopWidth: idx > 0 ? 1 : 0,
-                    borderTopColor: borderCol,
-                  })}
+                    justifyContent: "center",
+                  }}
                 >
-                  <View
-                    style={{
-                      width: 36,
-                      height: 36,
-                      borderRadius: 10,
-                      backgroundColor: section.color + "18",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
+                  <Feather name={section.icon} size={13} color={section.color} />
+                </View>
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: "700",
+                    color: section.color,
+                    textTransform: "uppercase",
+                    letterSpacing: 0.7,
+                  }}
+                >
+                  {section.title}
+                </Text>
+              </View>
+
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+                {section.items.map((item) => (
+                  <Pressable
+                    key={item.key}
+                    onPress={() => router.push(item.href)}
+                    style={({ pressed }) => [
+                      cardShadow,
+                      {
+                        width: itemWidth,
+                        backgroundColor: cardBg,
+                        borderRadius: 18,
+                        borderWidth: 1,
+                        borderColor: borderCol,
+                        padding: 14,
+                        gap: 10,
+                        opacity: pressed ? 0.82 : 1,
+                      },
+                    ]}
                   >
-                    <Feather name={item.icon} size={17} color={section.color} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text
-                      style={{ fontSize: 14, fontWeight: "600", color: text }}
+                    <View
+                      style={{
+                        width: 40,
+                        height: 40,
+                        borderRadius: 12,
+                        backgroundColor: section.color + "1A",
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
                     >
-                      {item.title}
-                    </Text>
-                    <Text style={{ fontSize: 11, color: muted, marginTop: 1 }}>
-                      {item.subtitle}
-                    </Text>
-                  </View>
-                  <Feather name="chevron-right" size={15} color={muted} />
-                </Pressable>
-              ))}
+                      <Feather
+                        name={item.icon}
+                        size={18}
+                        color={section.color}
+                      />
+                    </View>
+                    <View>
+                      <Text
+                        style={{
+                          fontSize: 14.5,
+                          fontWeight: "700",
+                          color: text,
+                        }}
+                        numberOfLines={1}
+                        ellipsizeMode="tail"
+                      >
+                        {item.title}
+                      </Text>
+                      <Text
+                        style={{ fontSize: 11.5, color: muted, marginTop: 2 }}
+                        numberOfLines={1}
+                        ellipsizeMode="tail"
+                      >
+                        {item.subtitle}
+                      </Text>
+                    </View>
+                  </Pressable>
+                ))}
+              </View>
             </View>
-          </View>
-        ))}
+          ))}
+        </View>
       </ScrollView>
     </View>
   );

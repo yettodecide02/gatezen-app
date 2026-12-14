@@ -1,13 +1,15 @@
 ﻿// @ts-nocheck
 import React, { useState } from "react";
 import {
+  ActivityIndicator,
+  Image,
+  Modal,
+  Platform,
+  Pressable,
+  RefreshControl,
   ScrollView,
   Text,
   View,
-  Pressable,
-  ActivityIndicator,
-  Image,
-  Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
@@ -15,12 +17,13 @@ import DateTimePicker, {
   DateTimePickerAndroid,
 } from "@react-native-community/datetimepicker";
 import { useQuery } from "@tanstack/react-query";
-import { useThemeColor } from "@/hooks/useThemeColor";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import { useThemeColors } from "@/hooks/useThemeColors";
+import { useResponsive } from "@/hooks/useResponsive";
 import { useAppContext } from "@/contexts/AppContext";
 import { queryKeys } from "@/lib/queryKeys";
 import { fetchResidentPackages } from "@/lib/queries/resident";
 import Toast from "@/components/Toast";
+import ScreenHeader from "@/components/ScreenHeader";
 import { useToast } from "@/hooks/useToast";
 
 const STATUS_COLORS = {
@@ -30,32 +33,39 @@ const STATUS_COLORS = {
   RETURNED: "#EF4444",
 };
 const STATUS_LABELS = {
-  PENDING: "PNDG",
-  PICKED: "PKCD",
-  DELIVERED: "DLVD",
-  RETURNED: "RTND",
+  PENDING: "PENDING",
+  PICKED: "PICKED",
+  DELIVERED: "DELIVERED",
+  RETURNED: "RETURNED",
 };
 
 export default function MyPackages() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const text = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
   const insets = useSafeAreaInsets();
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
-  const fieldBg = isDark ? "#111111" : "#F8FAFC";
+  const {
+    bg,
+    cardBg,
+    fieldBg,
+    text,
+    muted,
+    tint,
+    tintText,
+    tintSoft,
+    borderCol,
+    btnTextColor,
+    cardShadow,
+  } = useThemeColors();
+  const { isCompact, horizontalPadding, contentMaxWidth, modalMaxWidth } =
+    useResponsive();
 
   const [dateRange, setDateRange] = useState({
     from: new Date(Date.now() - 30 * 864e5),
     to: new Date(),
   });
-  const [showFromPicker, setShowFromPicker] = useState(false);
-  const [showToPicker, setShowToPicker] = useState(false);
+  const [iosPickerMode, setIosPickerMode] = useState<null | "from" | "to">(
+    null,
+  );
   const [expandedId, setExpandedId] = useState(null);
-  const { toast, showError, hideToast } = useToast();
+  const { toast, hideToast } = useToast();
 
   const { user, token } = useAppContext();
   const fromStr = dateRange.from.toISOString().split("T")[0];
@@ -64,6 +74,7 @@ export default function MyPackages() {
   const {
     data: packages = [],
     isLoading: loading,
+    isFetching,
     refetch: load,
   } = useQuery({
     queryKey: queryKeys.resident.packages(
@@ -81,7 +92,7 @@ export default function MyPackages() {
         toStr,
       ),
     enabled: !!user?.id && !!user?.communityId,
-    staleTime: 3 * 60 * 1000, // 3 minutes
+    staleTime: 3 * 60 * 1000,
   });
 
   const fmtShort = (d) =>
@@ -93,380 +104,491 @@ export default function MyPackages() {
     collected: packages.filter((p) => p.status === "PICKED").length,
   };
 
+  const bottomClearance = Math.max(insets.bottom, 10) + 92;
+
   return (
     <View style={{ flex: 1, backgroundColor: bg }}>
-      {/* Header */}
-      <View
-        style={{
-          paddingTop: Math.max(insets.top, 16),
-          paddingBottom: 14,
-          paddingHorizontal: 20,
-          backgroundColor: bg,
-          borderBottomWidth: 1,
-          borderBottomColor: borderCol,
-        }}
-      >
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-          }}
-        >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <View
-              style={{
-                width: 38,
-                height: 38,
-                borderRadius: 10,
-                backgroundColor: tint + "18",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Feather name="package" size={18} color={tint} />
-            </View>
-            <View>
-              <Text style={{ fontSize: 18, fontWeight: "700", color: text }}>
-                My Packages
-              </Text>
-              <Text style={{ fontSize: 12, color: muted }}>
-                Delivery history
-              </Text>
-            </View>
-          </View>
+      <ScreenHeader
+        title="My Packages"
+        subtitle="Delivery history & parcel photos"
+        showBack={false}
+        icon="package"
+        rightElement={
           <Pressable
             onPress={() => load()}
             disabled={loading}
             style={{
-              width: 36,
-              height: 36,
-              borderRadius: 18,
-              backgroundColor: tint + "15",
+              width: 38,
+              height: 38,
+              borderRadius: 12,
+              backgroundColor: tintSoft,
               alignItems: "center",
               justifyContent: "center",
             }}
           >
-            {loading ? (
-              <ActivityIndicator size="small" color={tint} />
+            {loading || isFetching ? (
+              <ActivityIndicator size="small" color={tintText} />
             ) : (
-              <Feather name="refresh-cw" size={16} color={tint} />
+              <Feather name="refresh-cw" size={16} color={tintText} />
             )}
           </Pressable>
-        </View>
-      </View>
+        }
+      />
 
       <ScrollView
-        contentContainerStyle={{
-          padding: 16,
-          gap: 14,
-          paddingBottom: insets.bottom + 24,
-        }}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isFetching && !loading}
+            onRefresh={() => load()}
+            tintColor={tintText}
+          />
+        }
+        contentContainerStyle={{
+          paddingHorizontal: horizontalPadding,
+          paddingTop: 16,
+          paddingBottom: bottomClearance,
+          alignItems: "center",
+        }}
       >
-        {/* Date filter */}
-        <View
-          style={{
-            backgroundColor: cardBg,
-            borderRadius: 14,
-            borderWidth: 1,
-            borderColor: borderCol,
-            padding: 14,
-            gap: 10,
-          }}
-        >
-          <Text
-            style={{
-              fontSize: 12,
-              color: muted,
-              fontWeight: "600",
-              textTransform: "uppercase",
-              letterSpacing: 0.5,
-            }}
-          >
-            Date Range
-          </Text>
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            <Pressable
-              onPress={() => {
-                if (Platform.OS === "android") {
-                  DateTimePickerAndroid.open({
-                    value: dateRange.from,
-                    mode: "date",
-                    maximumDate: dateRange.to,
-                    onChange: (e, d) => {
-                      if (e.type === "set" && d)
-                        setDateRange((p) => ({ ...p, from: d }));
-                    },
-                  });
-                } else {
-                  setShowFromPicker(true);
-                }
-              }}
-              style={{
-                flex: 1,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 8,
-                backgroundColor: fieldBg,
-                borderRadius: 10,
-                borderWidth: 1,
-                borderColor: borderCol,
-                padding: 10,
-              }}
-            >
-              <Feather name="calendar" size={14} color={muted} />
-              <Text style={{ flex: 1, fontSize: 13, color: text }}>
-                {fmtShort(dateRange.from)}
-              </Text>
-            </Pressable>
-            <View style={{ alignItems: "center", justifyContent: "center" }}>
-              <Text style={{ color: muted, fontSize: 12 }}>to</Text>
-            </View>
-            <Pressable
-              onPress={() => {
-                if (Platform.OS === "android") {
-                  DateTimePickerAndroid.open({
-                    value: dateRange.to,
-                    mode: "date",
-                    minimumDate: dateRange.from,
-                    maximumDate: new Date(),
-                    onChange: (e, d) => {
-                      if (e.type === "set" && d)
-                        setDateRange((p) => ({ ...p, to: d }));
-                    },
-                  });
-                } else {
-                  setShowToPicker(true);
-                }
-              }}
-              style={{
-                flex: 1,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 8,
-                backgroundColor: fieldBg,
-                borderRadius: 10,
-                borderWidth: 1,
-                borderColor: borderCol,
-                padding: 10,
-              }}
-            >
-              <Feather name="calendar" size={14} color={muted} />
-              <Text style={{ flex: 1, fontSize: 13, color: text }}>
-                {fmtShort(dateRange.to)}
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() => load()}
-              style={{
-                paddingHorizontal: 14,
-                paddingVertical: 10,
-                borderRadius: 10,
-                backgroundColor: tint,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Text style={{ fontSize: 13, fontWeight: "600", color: "#fff" }}>
-                Go
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-
-        {/* Stats */}
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          {[
-            { label: "Total", value: stats.total, color: tint },
-            { label: "Pending", value: stats.pending, color: "#F59E0B" },
-            { label: "Collected", value: stats.collected, color: "#10B981" },
-          ].map((s) => (
-            <View
-              key={s.label}
-              style={{
-                flex: 1,
+        <View style={{ width: "100%", maxWidth: contentMaxWidth, gap: 14 }}>
+          {/* Date filter */}
+          <View
+            style={[
+              cardShadow,
+              {
                 backgroundColor: cardBg,
-                borderRadius: 12,
+                borderRadius: 18,
                 borderWidth: 1,
                 borderColor: borderCol,
-                padding: 12,
-                alignItems: "center",
+                padding: 14,
+                gap: 10,
+              },
+            ]}
+          >
+            <Text
+              style={{
+                fontSize: 11.5,
+                color: muted,
+                fontWeight: "700",
+                textTransform: "uppercase",
+                letterSpacing: 0.7,
               }}
             >
-              <Text style={{ fontSize: 22, fontWeight: "700", color: s.color }}>
-                {s.value}
-              </Text>
-              <Text style={{ fontSize: 11, color: muted, marginTop: 2 }}>
-                {s.label}
-              </Text>
-            </View>
-          ))}
-        </View>
-
-        {/* List */}
-        {loading ? (
-          <View style={{ alignItems: "center", paddingVertical: 40 }}>
-            <ActivityIndicator size="large" color={tint} />
-          </View>
-        ) : packages.length === 0 ? (
-          <View style={{ alignItems: "center", paddingVertical: 40, gap: 8 }}>
+              Date Range
+            </Text>
             <View
               style={{
-                width: 56,
-                height: 56,
-                borderRadius: 28,
-                backgroundColor: tint + "15",
+                flexDirection: "row",
                 alignItems: "center",
-                justifyContent: "center",
+                gap: 8,
+                flexWrap: isCompact ? "wrap" : "nowrap",
               }}
             >
-              <Feather name="package" size={24} color={tint} />
-            </View>
-            <Text style={{ fontSize: 16, fontWeight: "600", color: text }}>
-              No Packages
-            </Text>
-            <Text style={{ fontSize: 13, color: muted, textAlign: "center" }}>
-              No deliveries found for this date range.
-            </Text>
-          </View>
-        ) : (
-          packages.map((pkg) => {
-            const sc = STATUS_COLORS[pkg.status] || muted;
-            const isExpanded = expandedId === pkg.id;
-            return (
               <Pressable
-                key={pkg.id}
-                onPress={() => setExpandedId(isExpanded ? null : pkg.id)}
-                style={({ pressed }) => ({
-                  backgroundColor: cardBg,
-                  borderRadius: 14,
+                onPress={() => {
+                  if (Platform.OS === "android") {
+                    DateTimePickerAndroid.open({
+                      value: dateRange.from,
+                      mode: "date",
+                      maximumDate: dateRange.to,
+                      onChange: (e, d) => {
+                        if (e.type === "set" && d)
+                          setDateRange((p) => ({ ...p, from: d }));
+                      },
+                    });
+                  } else {
+                    setIosPickerMode("from");
+                  }
+                }}
+                style={{
+                  flex: 1,
+                  minWidth: 105,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 7,
+                  backgroundColor: fieldBg,
+                  borderRadius: 12,
                   borderWidth: 1,
-                  borderColor: isExpanded ? tint + "60" : borderCol,
-                  opacity: pressed ? 0.9 : 1,
-                  overflow: "hidden",
+                  borderColor: borderCol,
+                  paddingHorizontal: 11,
+                  paddingVertical: 10,
+                }}
+              >
+                <Feather name="calendar" size={14} color={muted} />
+                <Text
+                  style={{ flex: 1, minWidth: 0, fontSize: 13, color: text, fontWeight: "500" }}
+                  numberOfLines={1}
+                >
+                  {fmtShort(dateRange.from)}
+                </Text>
+              </Pressable>
+
+              <Text style={{ color: muted, fontSize: 12, fontWeight: "600" }}>
+                to
+              </Text>
+
+              <Pressable
+                onPress={() => {
+                  if (Platform.OS === "android") {
+                    DateTimePickerAndroid.open({
+                      value: dateRange.to,
+                      mode: "date",
+                      minimumDate: dateRange.from,
+                      maximumDate: new Date(),
+                      onChange: (e, d) => {
+                        if (e.type === "set" && d)
+                          setDateRange((p) => ({ ...p, to: d }));
+                      },
+                    });
+                  } else {
+                    setIosPickerMode("to");
+                  }
+                }}
+                style={{
+                  flex: 1,
+                  minWidth: 105,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 7,
+                  backgroundColor: fieldBg,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: borderCol,
+                  paddingHorizontal: 11,
+                  paddingVertical: 10,
+                }}
+              >
+                <Feather name="calendar" size={14} color={muted} />
+                <Text
+                  style={{ flex: 1, minWidth: 0, fontSize: 13, color: text, fontWeight: "500" }}
+                  numberOfLines={1}
+                >
+                  {fmtShort(dateRange.to)}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => load()}
+                style={({ pressed }) => ({
+                  paddingHorizontal: 16,
+                  paddingVertical: 10,
+                  borderRadius: 12,
+                  backgroundColor: tint,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  opacity: pressed ? 0.8 : 1,
+                  flexShrink: 0,
+                  width: isCompact ? "100%" : undefined,
                 })}
               >
-                <View
+                <Text
                   style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 12,
-                    padding: 14,
+                    fontSize: 13,
+                    fontWeight: "700",
+                    color: btnTextColor,
                   }}
                 >
-                  <View
-                    style={{
-                      width: 42,
-                      height: 42,
-                      borderRadius: 10,
-                      backgroundColor: sc + "18",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Feather name="package" size={20} color={sc} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text
-                      style={{ fontSize: 14, fontWeight: "600", color: text }}
-                      numberOfLines={1}
-                    >
-                      {pkg.name || "Package"}
-                    </Text>
-                    <Text style={{ fontSize: 11, color: muted, marginTop: 2 }}>
-                      {pkg.image ? "Tap to view photo" : "No photo"}
-                    </Text>
-                  </View>
+                  Apply
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+
+          {/* Stats */}
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            {[
+              { label: "Total", value: stats.total, color: tintText },
+              { label: "Pending", value: stats.pending, color: "#F59E0B" },
+              { label: "Collected", value: stats.collected, color: "#10B981" },
+            ].map((s) => (
+              <View
+                key={s.label}
+                style={[
+                  cardShadow,
+                  {
+                    flex: 1,
+                    minWidth: 0,
+                    backgroundColor: cardBg,
+                    borderRadius: 16,
+                    borderWidth: 1,
+                    borderColor: borderCol,
+                    paddingVertical: 13,
+                    paddingHorizontal: 8,
+                    alignItems: "center",
+                  },
+                ]}
+              >
+                <Text
+                  style={{ fontSize: 22, fontWeight: "800", color: s.color }}
+                >
+                  {s.value}
+                </Text>
+                <Text
+                  style={{
+                    fontSize: 11.5,
+                    color: muted,
+                    fontWeight: "600",
+                    marginTop: 2,
+                  }}
+                  numberOfLines={1}
+                >
+                  {s.label}
+                </Text>
+              </View>
+            ))}
+          </View>
+
+          {/* List */}
+          {loading ? (
+            <View style={{ alignItems: "center", paddingVertical: 48 }}>
+              <ActivityIndicator size="large" color={tintText} />
+            </View>
+          ) : packages.length === 0 ? (
+            <View
+              style={[
+                cardShadow,
+                {
+                  backgroundColor: cardBg,
+                  borderRadius: 20,
+                  borderWidth: 1,
+                  borderColor: borderCol,
+                  alignItems: "center",
+                  paddingVertical: 44,
+                  paddingHorizontal: 20,
+                  gap: 10,
+                },
+              ]}
+            >
+              <View
+                style={{
+                  width: 58,
+                  height: 58,
+                  borderRadius: 18,
+                  backgroundColor: tintSoft,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Feather name="package" size={24} color={tintText} />
+              </View>
+              <Text style={{ fontSize: 16, fontWeight: "700", color: text }}>
+                No Packages
+              </Text>
+              <Text
+                style={{ fontSize: 13, color: muted, textAlign: "center" }}
+              >
+                No deliveries found for this date range.
+              </Text>
+            </View>
+          ) : (
+            packages.map((pkg) => {
+              const sc = STATUS_COLORS[pkg.status] || muted;
+              const isExpanded = expandedId === pkg.id;
+              return (
+                <Pressable
+                  key={pkg.id}
+                  onPress={() => setExpandedId(isExpanded ? null : pkg.id)}
+                  style={({ pressed }) => [
+                    cardShadow,
+                    {
+                      backgroundColor: cardBg,
+                      borderRadius: 18,
+                      borderWidth: 1,
+                      borderColor: isExpanded ? tint + "70" : borderCol,
+                      opacity: pressed ? 0.92 : 1,
+                      overflow: "hidden",
+                    },
+                  ]}
+                >
                   <View
                     style={{
                       flexDirection: "row",
                       alignItems: "center",
-                      gap: 8,
+                      gap: 12,
+                      padding: 14,
                     }}
                   >
                     <View
                       style={{
-                        paddingHorizontal: 8,
-                        paddingVertical: 3,
-                        borderRadius: 8,
-                        backgroundColor: sc + "20",
+                        width: 44,
+                        height: 44,
+                        borderRadius: 13,
+                        backgroundColor: sc + "1A",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        flexShrink: 0,
                       }}
                     >
+                      <Feather name="package" size={20} color={sc} />
+                    </View>
+                    <View style={{ flex: 1, minWidth: 0 }}>
                       <Text
-                        style={{ fontSize: 10, fontWeight: "700", color: sc }}
+                        style={{
+                          fontSize: 15,
+                          fontWeight: "700",
+                          color: text,
+                        }}
+                        numberOfLines={1}
+                        ellipsizeMode="tail"
                       >
-                        {STATUS_LABELS[pkg.status] || pkg.status}
+                        {pkg.name || "Package"}
+                      </Text>
+                      <Text
+                        style={{ fontSize: 12, color: muted, marginTop: 2 }}
+                        numberOfLines={1}
+                      >
+                        {pkg.image ? "Tap to view photo" : "No photo"}
                       </Text>
                     </View>
-                    <Feather
-                      name={isExpanded ? "chevron-up" : "chevron-down"}
-                      size={15}
-                      color={muted}
-                    />
-                  </View>
-                </View>
-                {isExpanded && (
-                  <View
-                    style={{
-                      borderTopWidth: 1,
-                      borderTopColor: borderCol,
-                      padding: 14,
-                    }}
-                  >
-                    {pkg.image ? (
-                      <Image
-                        source={{ uri: pkg.image }}
-                        style={{ width: "100%", height: 200, borderRadius: 10 }}
-                        resizeMode="cover"
-                      />
-                    ) : (
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 8,
+                        flexShrink: 0,
+                      }}
+                    >
                       <View
                         style={{
-                          height: 100,
-                          borderRadius: 10,
-                          backgroundColor: fieldBg,
-                          alignItems: "center",
-                          justifyContent: "center",
-                          gap: 6,
+                          paddingHorizontal: 8,
+                          paddingVertical: 4,
+                          borderRadius: 8,
+                          backgroundColor: sc + "1E",
                         }}
                       >
-                        <Feather name="image" size={24} color={muted} />
-                        <Text style={{ fontSize: 12, color: muted }}>
-                          No photo available
+                        <Text
+                          style={{
+                            fontSize: 10,
+                            fontWeight: "800",
+                            color: sc,
+                          }}
+                        >
+                          {STATUS_LABELS[pkg.status] || pkg.status}
                         </Text>
                       </View>
-                    )}
+                      <Feather
+                        name={isExpanded ? "chevron-up" : "chevron-down"}
+                        size={16}
+                        color={muted}
+                      />
+                    </View>
                   </View>
-                )}
-              </Pressable>
-            );
-          })
-        )}
+                  {isExpanded && (
+                    <View
+                      style={{
+                        borderTopWidth: 1,
+                        borderTopColor: borderCol,
+                        padding: 14,
+                      }}
+                    >
+                      {pkg.image ? (
+                        <Image
+                          source={{ uri: pkg.image }}
+                          style={{
+                            width: "100%",
+                            height: 210,
+                            borderRadius: 12,
+                          }}
+                          resizeMode="cover"
+                        />
+                      ) : (
+                        <View
+                          style={{
+                            height: 104,
+                            borderRadius: 12,
+                            backgroundColor: fieldBg,
+                            alignItems: "center",
+                            justifyContent: "center",
+                            gap: 6,
+                          }}
+                        >
+                          <Feather name="image" size={24} color={muted} />
+                          <Text style={{ fontSize: 12, color: muted }}>
+                            No photo available
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                  )}
+                </Pressable>
+              );
+            })
+          )}
+        </View>
       </ScrollView>
 
-      {Platform.OS === "ios" && showFromPicker && (
-        <DateTimePicker
-          value={dateRange.from}
-          mode="date"
-          maximumDate={dateRange.to}
-          onChange={(e, d) => {
-            setShowFromPicker(false);
-            if (e.type === "set" && d) setDateRange((p) => ({ ...p, from: d }));
-          }}
-        />
-      )}
-      {Platform.OS === "ios" && showToPicker && (
-        <DateTimePicker
-          value={dateRange.to}
-          mode="date"
-          minimumDate={dateRange.from}
-          maximumDate={new Date()}
-          onChange={(e, d) => {
-            setShowToPicker(false);
-            if (e.type === "set" && d) setDateRange((p) => ({ ...p, to: d }));
-          }}
-        />
+      {Platform.OS === "ios" && iosPickerMode !== null && (
+        <Modal
+          visible
+          transparent
+          animationType="slide"
+          onRequestClose={() => setIosPickerMode(null)}
+        >
+          <View
+            style={{
+              flex: 1,
+              backgroundColor: "rgba(2,6,23,0.55)",
+              justifyContent: "flex-end",
+              alignItems: "center",
+            }}
+          >
+            <View
+              style={{
+                width: "100%",
+                maxWidth: modalMaxWidth,
+                backgroundColor: cardBg,
+                borderTopLeftRadius: 24,
+                borderTopRightRadius: 24,
+                padding: 16,
+                paddingBottom: Math.max(insets.bottom, 16) + 12,
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  marginBottom: 8,
+                }}
+              >
+                <Text style={{ fontSize: 16, fontWeight: "700", color: text }}>
+                  {iosPickerMode === "from" ? "From Date" : "To Date"}
+                </Text>
+                <Pressable onPress={() => setIosPickerMode(null)}>
+                  <Text
+                    style={{
+                      fontSize: 15,
+                      fontWeight: "700",
+                      color: tintText,
+                    }}
+                  >
+                    Done
+                  </Text>
+                </Pressable>
+              </View>
+              <DateTimePicker
+                value={iosPickerMode === "from" ? dateRange.from : dateRange.to}
+                mode="date"
+                display="spinner"
+                minimumDate={
+                  iosPickerMode === "to" ? dateRange.from : undefined
+                }
+                maximumDate={
+                  iosPickerMode === "from" ? dateRange.to : new Date()
+                }
+                onChange={(_e, d) => {
+                  if (d) {
+                    setDateRange((p) => ({
+                      ...p,
+                      [iosPickerMode]: d,
+                    }));
+                  }
+                }}
+              />
+            </View>
+          </View>
+        </Modal>
       )}
 
       <Toast {...toast} onHide={hideToast} />

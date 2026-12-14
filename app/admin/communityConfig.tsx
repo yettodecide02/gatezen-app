@@ -10,13 +10,16 @@ import {
   Modal,
   ActivityIndicator,
   Switch,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Picker } from "@react-native-picker/picker";
-import { useThemeColor } from "@/hooks/useThemeColor";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import { useThemeColors } from "@/hooks/useThemeColors";
+import { useResponsive } from "@/hooks/useResponsive";
+import ResponsiveGrid from "@/components/ResponsiveGrid";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAppContext } from "@/contexts/AppContext";
 import { queryKeys } from "@/lib/queryKeys";
@@ -79,15 +82,10 @@ const FACILITY_COLORS = [
 ];
 
 export default function CommunityConfig() {
-  const theme = useColorScheme() ?? "light";
-  const bg = useThemeColor({}, "background");
-  const textColor = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
+  const { theme, isDark, bg, text: textColor, tint, muted, borderCol, cardBg } =
+    useThemeColors();
+  const { quickTileColumns } = useResponsive();
   const insets = useSafeAreaInsets();
-  const isDark = theme === "dark";
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
 
   const [communityData, setCommunityData] = useState({
     name: "",
@@ -381,7 +379,7 @@ export default function CommunityConfig() {
             </View>
           </View>
 
-          <View style={styles.facilityGrid}>
+          <ResponsiveGrid columns={quickTileColumns} gap={10}>
             {FACILITY_TYPES.map((ft, i) => {
               const fc = facilities[ft.id] || {};
               const isOn = fc.enabled;
@@ -396,7 +394,7 @@ export default function CommunityConfig() {
                       backgroundColor: isOn
                         ? color + "15"
                         : isDark
-                          ? "#111"
+                          ? "#0F141B"
                           : "#F8FAFC",
                       borderColor: isOn ? color + "50" : borderCol,
                     },
@@ -447,7 +445,7 @@ export default function CommunityConfig() {
                 </TouchableOpacity>
               );
             })}
-          </View>
+          </ResponsiveGrid>
         </View>
       </ScrollView>
 
@@ -458,7 +456,10 @@ export default function CommunityConfig() {
         transparent
         onRequestClose={() => setSelectedFacility(null)}
       >
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.modalOverlay}
+        >
           <View style={[styles.modalSheet, { backgroundColor: cardBg }]}>
             {selFac && (
               <>
@@ -815,7 +816,7 @@ export default function CommunityConfig() {
               </>
             )}
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -833,7 +834,13 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
     borderBottomWidth: 1,
   },
-  headerLeft: { flexDirection: "row", alignItems: "center", gap: 12 },
+  headerLeft: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
   backBtn: {
     width: 36,
     height: 36,
@@ -884,8 +891,10 @@ const styles = StyleSheet.create({
   fieldInput: { flex: 1, fontSize: 15 },
   facilityGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   facilityCard: {
-    width: "30%",
-    borderRadius: 12,
+    flexGrow: 1,
+    flexBasis: "30%",
+    minWidth: 96,
+    borderRadius: 14,
     borderWidth: 1,
     padding: 12,
     alignItems: "center",
@@ -918,10 +927,13 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
+    backgroundColor: "rgba(2,6,23,0.58)",
     justifyContent: "flex-end",
+    alignItems: "center",
   },
   modalSheet: {
+    width: "100%",
+    maxWidth: 540,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: "90%",

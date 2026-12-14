@@ -528,19 +528,27 @@ export default function RentParking() {
                   </Text>
                 </Pressable>
                 {Platform.OS === "ios" && showFromPicker && (
-                  <DateTimePicker
-                    value={fromDate}
-                    mode="date"
-                    minimumDate={new Date()}
-                    onChange={(e, d) => {
-                      setShowFromPicker(false);
-                      if (e.type === "set" && d) {
-                        setFromDate(d);
-                        if (d > toDate)
-                          setToDate(new Date(d.getTime() + 86400000));
-                      }
-                    }}
-                  />
+                  <View style={{ backgroundColor: isDark ? "#0F1623" : "#F8FAFC", borderRadius: 12, padding: 8, marginTop: 6 }}>
+                    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                      <Text style={{ fontSize: 12, fontWeight: "700", color: muted }}>From Date</Text>
+                      <Pressable onPress={() => setShowFromPicker(false)}>
+                        <Text style={{ fontSize: 13, fontWeight: "700", color: tint }}>Done</Text>
+                      </Pressable>
+                    </View>
+                    <DateTimePicker
+                      value={fromDate}
+                      mode="date"
+                      display="spinner"
+                      minimumDate={new Date()}
+                      onChange={(_e, d) => {
+                        if (d) {
+                          setFromDate(d);
+                          if (d > toDate)
+                            setToDate(new Date(d.getTime() + 86400000));
+                        }
+                      }}
+                    />
+                  </View>
                 )}
               </View>
 
@@ -589,15 +597,23 @@ export default function RentParking() {
                   </Text>
                 </Pressable>
                 {Platform.OS === "ios" && showToPicker && (
-                  <DateTimePicker
-                    value={toDate}
-                    mode="date"
-                    minimumDate={fromDate}
-                    onChange={(e, d) => {
-                      setShowToPicker(false);
-                      if (e.type === "set" && d) setToDate(d);
-                    }}
-                  />
+                  <View style={{ backgroundColor: isDark ? "#0F1623" : "#F8FAFC", borderRadius: 12, padding: 8, marginTop: 6 }}>
+                    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                      <Text style={{ fontSize: 12, fontWeight: "700", color: muted }}>To Date</Text>
+                      <Pressable onPress={() => setShowToPicker(false)}>
+                        <Text style={{ fontSize: 13, fontWeight: "700", color: tint }}>Done</Text>
+                      </Pressable>
+                    </View>
+                    <DateTimePicker
+                      value={toDate}
+                      mode="date"
+                      display="spinner"
+                      minimumDate={fromDate}
+                      onChange={(_e, d) => {
+                        if (d) setToDate(d);
+                      }}
+                    />
+                  </View>
                 )}
               </View>
 

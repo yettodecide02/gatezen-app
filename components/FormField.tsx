@@ -1,7 +1,7 @@
 /**
- * FormField — labeled input with icon, inline error, and password-toggle support.
+ * FormField — labeled input with focus highlight, icon, inline error, and password-toggle support.
  */
-import React from "react";
+import React, { useState } from "react";
 import {
   View,
   Text,
@@ -19,7 +19,7 @@ interface FormFieldProps extends TextInputProps {
   required?: boolean;
   rightIcon?: React.ComponentProps<typeof Feather>["name"];
   onRightIconPress?: () => void;
-  /* Theme colours passed from parent so no extra hook inside */
+  /* Theme colours passed from parent */
   fieldBg: string;
   borderCol: string;
   textColor: string;
@@ -41,16 +41,21 @@ const FormField = React.forwardRef<TextInput, FormFieldProps>(
       textColor,
       iconColor,
       tint,
+      onFocus,
+      onBlur,
       ...inputProps
     }: FormFieldProps,
     ref,
   ) {
+    const [focused, setFocused] = useState(false);
     const hasError = Boolean(error);
+    const activeBorder = hasError ? "#EF4444" : focused ? tint : borderCol;
+    const activeIcon = hasError ? "#EF4444" : focused ? tint : iconColor;
 
     return (
       <View style={styles.wrapper}>
         <View style={styles.labelRow}>
-          <Text style={[styles.label, { color: textColor }]}>
+          <Text style={[styles.label, { color: textColor }]} numberOfLines={1}>
             {label}
             {required && <Text style={styles.star}> *</Text>}
           </Text>
@@ -61,7 +66,7 @@ const FormField = React.forwardRef<TextInput, FormFieldProps>(
             styles.field,
             {
               backgroundColor: fieldBg,
-              borderColor: hasError ? "#ef4444" : borderCol,
+              borderColor: activeBorder,
             },
           ]}
         >
@@ -69,7 +74,7 @@ const FormField = React.forwardRef<TextInput, FormFieldProps>(
             <Feather
               name={icon}
               size={18}
-              color={hasError ? "#ef4444" : iconColor}
+              color={activeIcon}
               style={styles.leftIcon}
             />
           )}
@@ -78,6 +83,14 @@ const FormField = React.forwardRef<TextInput, FormFieldProps>(
             style={[styles.input, { color: textColor }]}
             placeholderTextColor={iconColor}
             selectionColor={tint}
+            onFocus={(e) => {
+              setFocused(true);
+              onFocus?.(e);
+            }}
+            onBlur={(e) => {
+              setFocused(false);
+              onBlur?.(e);
+            }}
             {...inputProps}
           />
           {rightIcon && (
@@ -93,7 +106,7 @@ const FormField = React.forwardRef<TextInput, FormFieldProps>(
 
         {hasError && (
           <View style={styles.errorRow}>
-            <Feather name="alert-circle" size={12} color="#ef4444" />
+            <Feather name="alert-circle" size={12} color="#EF4444" />
             <Text style={styles.errorText}>{error}</Text>
           </View>
         )}
@@ -105,25 +118,26 @@ const FormField = React.forwardRef<TextInput, FormFieldProps>(
 export default FormField;
 
 const styles = StyleSheet.create({
-  wrapper: { marginBottom: 14 },
+  wrapper: { marginBottom: 15 },
   labelRow: { flexDirection: "row", marginBottom: 6 },
-  label: { fontSize: 13, fontWeight: "600", letterSpacing: 0.2 },
-  star: { color: "#ef4444" },
+  label: { fontSize: 13, fontWeight: "600", letterSpacing: 0.15 },
+  star: { color: "#EF4444" },
   field: {
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1.5,
-    borderRadius: 11,
-    paddingHorizontal: 12,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    minHeight: 50,
   },
-  leftIcon: { marginRight: 8, flexShrink: 0 },
-  input: { flex: 1, paddingVertical: 12, fontSize: 15 },
-  rightBtn: { padding: 6, marginLeft: 4 },
+  leftIcon: { marginRight: 10, flexShrink: 0 },
+  input: { flex: 1, minWidth: 0, paddingVertical: 12, fontSize: 15 },
+  rightBtn: { padding: 6, marginLeft: 4, flexShrink: 0 },
   errorRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: 5,
     marginTop: 5,
   },
-  errorText: { fontSize: 12, color: "#ef4444", flex: 1 },
+  errorText: { fontSize: 12, color: "#EF4444", flex: 1 },
 });

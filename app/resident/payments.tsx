@@ -12,8 +12,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { useThemeColor } from "@/hooks/useThemeColor";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import { useThemeColors } from "@/hooks/useThemeColors";
+import { useResponsive } from "@/hooks/useResponsive";
+import ScreenHeader from "@/components/ScreenHeader";
 import { useAppContext } from "@/contexts/AppContext";
 import { queryKeys } from "@/lib/queryKeys";
 import { fetchResidentPayments } from "@/lib/queries/resident";
@@ -37,15 +38,22 @@ const STATUS_MAP = {
 };
 
 export default function Payments() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const text = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
+  const {
+    theme,
+    isDark,
+    bg,
+    cardBg,
+    text,
+    muted,
+    tint,
+    tintText,
+    tintSoft,
+    borderCol,
+    btnTextColor,
+    cardShadow,
+  } = useThemeColors();
+  const { horizontalPadding, contentMaxWidth } = useResponsive();
   const insets = useSafeAreaInsets();
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
 
   const [autopay, setAutopay] = useState(false);
   const { toast, showInfo, showError, hideToast } = useToast();
@@ -94,45 +102,51 @@ export default function Payments() {
     const sc = STATUS_MAP[item.status] || STATUS_MAP.due;
     return (
       <View
-        style={{
-          backgroundColor: cardBg,
-          borderRadius: 14,
-          borderWidth: 1,
-          borderColor: borderCol,
-          padding: 14,
-          gap: 10,
-        }}
+        style={[
+          cardShadow,
+          {
+            backgroundColor: cardBg,
+            borderRadius: 18,
+            borderWidth: 1,
+            borderColor: borderCol,
+            padding: 15,
+            gap: 10,
+          },
+        ]}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           <View
             style={{
-              width: 40,
-              height: 40,
+              width: 42,
+              height: 42,
               borderRadius: 12,
               backgroundColor: sc.color + "1A",
               alignItems: "center",
               justifyContent: "center",
+              flexShrink: 0,
             }}
           >
             <Feather name="credit-card" size={18} color={sc.color} />
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <View
               style={{
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "space-between",
+                gap: 6,
               }}
             >
               <Text
                 style={{
-                  fontSize: 14,
-                  fontWeight: "600",
+                  fontSize: 14.5,
+                  fontWeight: "700",
                   color: text,
                   flex: 1,
-                  marginRight: 8,
+                  minWidth: 0,
                 }}
                 numberOfLines={1}
+                ellipsizeMode="tail"
               >
                 {item.description || "Payment"}
               </Text>
@@ -142,6 +156,7 @@ export default function Payments() {
                   paddingVertical: 3,
                   borderRadius: 8,
                   backgroundColor: sc.color + "20",
+                  flexShrink: 0,
                 }}
               >
                 <Text
@@ -151,12 +166,19 @@ export default function Payments() {
                 </Text>
               </View>
             </View>
-            <Text style={{ fontSize: 12, color: muted, marginTop: 2 }}>
+            <Text style={{ fontSize: 12, color: muted, marginTop: 2 }} numberOfLines={1}>
               {fmt(item.createdAt)}
               {item.paidAt ? ` · Paid ${fmt(item.paidAt)}` : ""}
             </Text>
           </View>
-          <Text style={{ fontSize: 16, fontWeight: "700", color: sc.color }}>
+          <Text
+            style={{
+              fontSize: 16,
+              fontWeight: "800",
+              color: sc.color,
+              flexShrink: 0,
+            }}
+          >
             {fmtAmt(item.amount, item.currency)}
           </Text>
         </View>
@@ -170,12 +192,12 @@ export default function Payments() {
             style={({ pressed }) => ({
               alignSelf: "flex-end",
               paddingHorizontal: 16,
-              paddingVertical: 8,
-              borderRadius: 10,
+              paddingVertical: 9,
+              borderRadius: 12,
               backgroundColor: pressed ? tint + "CC" : tint,
             })}
           >
-            <Text style={{ fontSize: 13, fontWeight: "600", color: "#fff" }}>
+            <Text style={{ fontSize: 13, fontWeight: "700", color: btnTextColor }}>
               Pay Now
             </Text>
           </Pressable>
@@ -190,8 +212,8 @@ export default function Payments() {
               gap: 4,
             }}
           >
-            <Feather name="download" size={13} color={tint} />
-            <Text style={{ fontSize: 12, color: tint, fontWeight: "500" }}>
+            <Feather name="download" size={13} color={tintText} />
+            <Text style={{ fontSize: 12, color: tintText, fontWeight: "600" }}>
               Receipt
             </Text>
           </Pressable>
@@ -202,58 +224,25 @@ export default function Payments() {
 
   return (
     <View style={{ flex: 1, backgroundColor: bg }}>
-      {/* Header */}
-      <View
-        style={{
-          paddingTop: Math.max(insets.top, 16),
-          paddingBottom: 14,
-          paddingHorizontal: 20,
-          backgroundColor: bg,
-          borderBottomWidth: 1,
-          borderBottomColor: borderCol,
-        }}
-      >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          <Pressable
-            onPress={() => router.back()}
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 18,
-              borderWidth: 1,
-              borderColor: borderCol,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Feather name="arrow-left" size={18} color={text} />
-          </Pressable>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 18, fontWeight: "700", color: text }}>
-              Payments
-            </Text>
-            <Text style={{ fontSize: 12, color: muted }}>
-              Manage your bills
-            </Text>
-          </View>
-        </View>
-      </View>
+      <ScreenHeader title="Payments" subtitle="Manage your utility bills" />
 
       {loading ? (
         <View
           style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
         >
-          <ActivityIndicator size="large" color={tint} />
+          <ActivityIndicator size="large" color={tintText} />
         </View>
       ) : (
         <ScrollView
           contentContainerStyle={{
-            padding: 16,
-            gap: 14,
+            paddingHorizontal: horizontalPadding,
+            paddingTop: 16,
             paddingBottom: insets.bottom + 24,
+            alignItems: "center",
           }}
           showsVerticalScrollIndicator={false}
         >
+          <View style={{ width: "100%", maxWidth: contentMaxWidth, gap: 14 }}>
           {/* Overdue banner */}
           {due.length > 0 && (
             <View
@@ -421,6 +410,7 @@ export default function Payments() {
               </Text>
             </View>
           )}
+          </View>
         </ScrollView>
       )}
       <Toast {...toast} onHide={hideToast} />

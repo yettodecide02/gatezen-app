@@ -191,44 +191,51 @@ async function sendToUser(
   payload: CallPayload | WebRTCPayload | IceCandidatePayload,
 ): Promise<void> {
   const ch = supabase.channel(`intercom:${userId}:${callId}`);
-
-  await new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("Timeout")), 8000);
-    ch.subscribe((status) => {
-      if (status === "SUBSCRIBED") {
-        clearTimeout(timer);
-        resolve();
-      } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-        clearTimeout(timer);
-        reject(new Error(status));
-      }
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("Timeout")), 8000);
+      ch.subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          clearTimeout(timer);
+          resolve();
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          clearTimeout(timer);
+          reject(new Error(status));
+        }
+      });
     });
-  });
 
-  await ch.send({ type: "broadcast", event: type, payload });
-  await new Promise((r) => setTimeout(r, 150));
-  supabase.removeChannel(ch);
+    await ch.send({ type: "broadcast", event: type, payload });
+    await new Promise((r) => setTimeout(r, 150));
+  } finally {
+    supabase.removeChannel(ch);
+  }
 }
 
 /** Send call:incoming to the receiver's dedicated incoming-call channel. */
-export const initiateCall = (p: CallPayload) => {
+export const initiateCall = async (p: CallPayload) => {
   const ch = supabase.channel(`intercom:incoming:${p.receiverId}`);
-  return new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("Timeout")), 8000);
-    ch.subscribe((status) => {
-      if (status === "SUBSCRIBED") {
-        clearTimeout(timer);
-        resolve();
-      } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-        clearTimeout(timer);
-        reject(new Error(status));
-      }
+  const isSelfChannel = p.receiverId === p.callerId;
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error("Timeout")), 8000);
+      ch.subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          clearTimeout(timer);
+          resolve();
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          clearTimeout(timer);
+          reject(new Error(status));
+        }
+      });
     });
-  }).then(async () => {
     await ch.send({ type: "broadcast", event: "call:incoming", payload: p });
     await new Promise((r) => setTimeout(r, 150));
-    supabase.removeChannel(ch);
-  });
+  } finally {
+    if (!isSelfChannel) {
+      supabase.removeChannel(ch);
+    }
+  }
 };
 
 /** Send call:accepted to the caller. */

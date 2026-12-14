@@ -7,15 +7,14 @@ import supabase from "@/lib/supabase";
 import { setToken, setUser } from "@/lib/auth";
 import { useAppContext } from "@/contexts/AppContext";
 import Toast from "@/components/Toast";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { useToast } from "@/hooks/useToast";
 import { config } from "@/lib/config";
 import { registerForPushNotifications } from "@/lib/notifications";
 
 export default function AuthCallback() {
   const [message, setMessage] = useState("Finishing sign-in…");
-  const bg = useThemeColor({}, "background");
-  const text = useThemeColor({}, "text");
+  const { bg, text, tint } = useThemeColors();
   const { toast, showError, hideToast } = useToast();
   const { refreshUser } = useAppContext();
 
@@ -79,7 +78,7 @@ export default function AuthCallback() {
 
   return (
     <View style={[styles.container, { backgroundColor: bg }]}>
-      <ActivityIndicator size="large" color="#2563EB" />
+      <ActivityIndicator size="large" color={tint} />
       <Text style={[styles.text, { color: text }]}>{message}</Text>
 
       <Toast

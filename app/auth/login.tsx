@@ -12,14 +12,15 @@ import {
 } from "react-native";
 import axios from "axios";
 import { router } from "expo-router";
-import { getUser, isAuthed, setToken, setUser } from "@/lib/auth";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { getUser, isAuthed, logout, setToken, setUser } from "@/lib/auth";
 import { useAppContext } from "@/contexts/AppContext";
 import GoogleSignin from "@/components/GoogleSignin";
 import Toast from "@/components/Toast";
 import FormField from "@/components/FormField";
 import LoadingButton from "@/components/LoadingButton";
-import { useThemeColor } from "@/hooks/useThemeColor";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import { useThemeColors } from "@/hooks/useThemeColors";
+import { useResponsive } from "@/hooks/useResponsive";
 import { useToast } from "@/hooks/useToast";
 import { config } from "@/lib/config";
 import { registerForPushNotifications } from "@/lib/notifications";
@@ -33,24 +34,32 @@ export default function LoginScreen() {
   const [passwordErr, setPasswordErr] = useState("");
   const pwRef = useRef<TextInput>(null);
 
+  const insets = useSafeAreaInsets();
   const { toast, showError, showSuccess, hideToast } = useToast();
   const { refreshUser } = useAppContext();
-  const theme = useColorScheme() ?? "light";
-  const bg = useThemeColor({}, "background") as string;
-  const textColor = useThemeColor({}, "text") as string;
-  const tint = useThemeColor({}, "tint") as string;
-  const iconColor = useThemeColor({}, "icon") as string;
-  const isDark = theme === "dark";
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.07)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
-  const fieldBg = isDark ? "#111111" : "#F8FAFC";
-  const btnTextColor = isDark ? "#11181C" : "#ffffff";
+  const {
+    bg,
+    cardBg,
+    fieldBg,
+    text,
+    muted,
+    tint,
+    tintText,
+    iconColor,
+    borderCol,
+    btnTextColor,
+    cardShadow,
+  } = useThemeColors();
+  const { isCompact, authMaxWidth, horizontalPadding } = useResponsive();
 
   useEffect(() => {
     (async () => {
       if (await isAuthed()) {
         const u = await getUser<{ status?: string; role?: string }>();
+        if (u?.status === "REJECTED") {
+          await logout();
+          return;
+        }
         if (u?.status === "PENDING") router.replace("/auth/pending");
         else if (u?.role === "ADMIN") router.replace("/admin");
         else if (u?.role === "GATEKEEPER")
@@ -94,6 +103,11 @@ export default function LoginScreen() {
       await refreshUser();
       registerForPushNotifications(res.data.jwttoken).catch(() => {});
       showSuccess("Welcome back!");
+      if (user?.status === "REJECTED") {
+        await logout();
+        showError("Your account registration was rejected.");
+        return;
+      }
       if (user?.status === "PENDING") router.replace("/auth/pending");
       else if (user?.role === "ADMIN") router.replace("/admin");
       else if (user?.role === "GATEKEEPER")
@@ -118,122 +132,151 @@ export default function LoginScreen() {
   return (
     <KeyboardAvoidingView
       style={[styles.container, { backgroundColor: bg }]}
-      behavior={Platform.select({ ios: "padding", android: undefined })}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <ScrollView
-        contentContainerStyle={styles.scroll}
+        contentContainerStyle={[
+          styles.scroll,
+          {
+            paddingTop: Math.max(insets.top, 14) + 8,
+            paddingBottom: Math.max(insets.bottom, 14) + 12,
+            paddingHorizontal: horizontalPadding,
+          },
+        ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         <View
           style={[
             styles.card,
-            { backgroundColor: cardBg, borderColor: borderCol },
+            cardShadow,
+            {
+              maxWidth: authMaxWidth,
+              backgroundColor: cardBg,
+              borderColor: borderCol,
+              padding: isCompact ? 18 : 26,
+            },
           ]}
         >
           {/* Brand */}
-          <View style={styles.brandRow}>
+          <View style={[styles.brandRow, { marginBottom: isCompact ? 14 : 20 }]}>
             <Image
               source={require("@/assets/images/icon.png")}
               style={styles.logoBadge}
               resizeMode="cover"
             />
-            <View>
-              <Text style={[styles.brandName, { color: textColor }]}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={[styles.brandName, { color: text }]} numberOfLines={1}>
                 CGate
               </Text>
-              <Text style={[styles.brandSub, { color: muted }]}>
+              <Text style={[styles.brandSub, { color: muted }]} numberOfLines={1}>
                 Community Portal
               </Text>
             </View>
           </View>
 
-          <Text style={[styles.heading, { color: textColor }]}>
+          <Text
+            style={[
+              styles.heading,
+              {
+                color: text,
+                fontSize: isCompact ? 20 : 22,
+                marginBottom: isCompact ? 16 : 20,
+              },
+            ]}
+          >
             Sign in to your account
           </Text>
 
-          <View style={styles.form}>
-            <FormField
-              label="Email address"
-              icon="mail"
-              required
-              error={emailErr}
-              value={email}
-              onChangeText={(v) => {
-                setEmail(v);
-                if (emailErr) setEmailErr("");
-              }}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="email"
-              returnKeyType="next"
-              onSubmitEditing={() => pwRef.current?.focus()}
-              placeholder="you@example.com"
-              fieldBg={fieldBg}
-              borderCol={borderCol}
-              textColor={textColor}
-              iconColor={iconColor}
-              tint={tint}
-            />
+          <FormField
+            label="Email address"
+            icon="mail"
+            required
+            error={emailErr}
+            value={email}
+            onChangeText={(v) => {
+              setEmail(v);
+              if (emailErr) setEmailErr("");
+            }}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="email"
+            returnKeyType="next"
+            onSubmitEditing={() => pwRef.current?.focus()}
+            placeholder="you@example.com"
+            fieldBg={fieldBg}
+            borderCol={borderCol}
+            textColor={text}
+            iconColor={iconColor}
+            tint={tint}
+          />
 
-            <FormField
-              label="Password"
-              icon="lock"
-              required
-              error={passwordErr}
-              value={password}
-              onChangeText={(v) => {
-                setPassword(v);
-                if (passwordErr) setPasswordErr("");
-              }}
-              secureTextEntry={!showPw}
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="current-password"
-              returnKeyType="done"
-              onSubmitEditing={submit}
-              placeholder="Your password"
-              rightIcon={showPw ? "eye-off" : "eye"}
-              onRightIconPress={() => setShowPw((s) => !s)}
-              fieldBg={fieldBg}
-              borderCol={borderCol}
-              textColor={textColor}
-              iconColor={iconColor}
-              tint={tint}
-            />
+          <FormField
+            ref={pwRef}
+            label="Password"
+            icon="lock"
+            required
+            error={passwordErr}
+            value={password}
+            onChangeText={(v) => {
+              setPassword(v);
+              if (passwordErr) setPasswordErr("");
+            }}
+            secureTextEntry={!showPw}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="current-password"
+            returnKeyType="done"
+            onSubmitEditing={submit}
+            placeholder="Your password"
+            rightIcon={showPw ? "eye-off" : "eye"}
+            onRightIconPress={() => setShowPw((s) => !s)}
+            fieldBg={fieldBg}
+            borderCol={borderCol}
+            textColor={text}
+            iconColor={iconColor}
+            tint={tint}
+          />
 
-            <View style={styles.forgotRow}>
+          <View style={styles.forgotRow}>
+            <Text
+              style={[styles.link, { color: tintText }]}
+              onPress={() => router.push("/auth/forgot-password")}
+            >
+              Forgot password?
+            </Text>
+          </View>
+
+          <LoadingButton
+            label="Sign In"
+            loadingLabel="Signing in…"
+            loading={loading}
+            icon="log-in"
+            bgColor={tint}
+            textColor={btnTextColor}
+            onPress={submit}
+            style={styles.submitBtn}
+          />
+
+          <View style={styles.dividerRow}>
+            <View style={[styles.dividerLine, { backgroundColor: borderCol }]} />
+            <Text style={[styles.dividerText, { color: muted }]}>OR</Text>
+            <View style={[styles.dividerLine, { backgroundColor: borderCol }]} />
+          </View>
+
+          <GoogleSignin />
+
+          <View style={styles.foot}>
+            <Text style={[styles.footText, { color: muted }]}>
+              New here?{" "}
               <Text
-                style={[styles.link, { color: tint }]}
-                onPress={() => router.push("/auth/forgot-password")}
+                style={[styles.link, { color: tintText }]}
+                onPress={() => router.replace("/auth/register")}
               >
-                Forgot password?
+                Create an account
               </Text>
-            </View>
-
-            <LoadingButton
-              label="Sign In"
-              loadingLabel="Signing in…"
-              loading={loading}
-              icon="log-in"
-              bgColor={tint}
-              textColor={btnTextColor}
-              onPress={submit}
-              style={styles.submitBtn}
-            />
-            <GoogleSignin />
-            <View style={styles.foot}>
-              <Text style={[styles.footText, { color: muted }]}>
-                New here?{" "}
-                <Text
-                  style={[styles.link, { color: tint }]}
-                  onPress={() => router.replace("/auth/register")}
-                >
-                  Create an account
-                </Text>
-              </Text>
-            </View>
+            </Text>
           </View>
         </View>
       </ScrollView>
@@ -253,41 +296,68 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     alignItems: "center",
     justifyContent: "center",
-    padding: 20,
   },
   card: {
     width: "100%",
-    maxWidth: 440,
-    padding: 28,
-    borderRadius: 24,
+    borderRadius: 22,
     borderWidth: 1,
   },
   brandRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    marginBottom: 24,
   },
   logoBadge: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
+    width: 44,
+    height: 44,
+    borderRadius: 13,
+    flexShrink: 0,
   },
-  logoText: { fontWeight: "800", fontSize: 18 },
-  brandName: { fontSize: 20, fontWeight: "700", letterSpacing: -0.3 },
-  brandSub: { fontSize: 12, marginTop: 2 },
-  heading: {
-    fontSize: 22,
+  brandName: {
+    fontSize: 19,
     fontWeight: "800",
-    marginBottom: 22,
+    letterSpacing: -0.3,
+  },
+  brandSub: {
+    fontSize: 12,
+    marginTop: 1,
+  },
+  heading: {
+    fontWeight: "800",
     letterSpacing: -0.5,
   },
-  form: { gap: 0 },
-  forgotRow: { alignItems: "flex-end", marginTop: -4, marginBottom: 16 },
-  link: { fontWeight: "600", textDecorationLine: "underline", fontSize: 14 },
-  submitBtn: { marginBottom: 14 },
-  foot: { marginTop: 16, alignItems: "center" },
-  footText: { fontSize: 14 },
+  forgotRow: {
+    alignItems: "flex-end",
+    marginTop: -4,
+    marginBottom: 14,
+  },
+  link: {
+    fontWeight: "600",
+    fontSize: 13.5,
+  },
+  submitBtn: {
+    marginBottom: 12,
+  },
+  dividerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 12,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+  },
+  dividerText: {
+    fontSize: 11,
+    fontWeight: "600",
+    letterSpacing: 0.6,
+  },
+  foot: {
+    marginTop: 16,
+    alignItems: "center",
+  },
+  footText: {
+    fontSize: 14,
+  },
 });

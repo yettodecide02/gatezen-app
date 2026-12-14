@@ -1,76 +1,114 @@
 // @ts-nocheck
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { Tabs } from "expo-router";
 import { Feather } from "@expo/vector-icons";
-import { Platform, View } from "react-native";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import { Platform, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BlurView } from "expo-blur";
-import { getEnabledFeatures } from "@/lib/auth";
+import { useThemeColors } from "@/hooks/useThemeColors";
+import { useResponsive } from "@/hooks/useResponsive";
+import { useAppContext } from "@/contexts/AppContext";
 
 export default function GatekeeperTabsLayout() {
-  const colorScheme = useColorScheme();
-  const [enabledFeatures, setEnabledFeatures] = useState<string[]>([]);
-
-  useEffect(() => {
-    getEnabledFeatures().then(setEnabledFeatures);
-  }, []);
+  const insets = useSafeAreaInsets();
+  const { isDark, bg, tabBarBg, tintText, muted, borderStrong } =
+    useThemeColors();
+  const { isCompact, isNarrow, isTablet, width } = useResponsive();
+  const { enabledFeatures } = useAppContext();
 
   const hideTab = (feature: string) =>
     enabledFeatures.length > 0 && !enabledFeatures.includes(feature)
       ? { tabBarButton: () => null, tabBarItemStyle: { display: "none" } }
       : {};
 
+  const bottomInset = Math.max(insets.bottom ?? 0, 10);
+  const barHeight = 64;
+  const barBottom = bottomInset + 8;
+  const sideInset = isTablet
+    ? Math.max((width - 580) / 2, 24)
+    : isNarrow
+      ? 4
+      : isCompact
+        ? 8
+        : 12;
+
   return (
     <Tabs
       initialRouteName="visitors"
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: "#2563EB",
-        tabBarInactiveTintColor: colorScheme === "dark" ? "#8B9DC3" : "#6B7280",
+        tabBarActiveTintColor: tintText as any,
+        tabBarInactiveTintColor: muted as any,
+        tabBarHideOnKeyboard: true,
+        sceneStyle: {
+          backgroundColor: bg as any,
+        },
         tabBarBackground: () =>
           Platform.OS === "ios" ? (
             <BlurView
-              tint={colorScheme === "dark" ? "dark" : "light"}
+              tint={isDark ? "dark" : "light"}
               intensity={90}
-              style={{ flex: 1, borderRadius: 50 }}
+              style={{ flex: 1, borderRadius: 24 }}
             />
           ) : (
             <View
               style={{
                 flex: 1,
-                borderRadius: 50,
-                backgroundColor:
-                  colorScheme === "dark"
-                    ? "rgba(18,18,18,0.96)"
-                    : "rgba(255,255,255,0.96)",
+                borderRadius: 24,
+                backgroundColor: tabBarBg,
               }}
             />
           ),
         tabBarStyle: {
           position: "absolute",
-          bottom: 25,
-          left: 20,
-          right: 20,
-          elevation: 5,
+          bottom: barBottom,
+          left: sideInset,
+          right: sideInset,
+          elevation: Platform.OS === "android" ? 12 : 0,
           backgroundColor: "transparent",
-          borderRadius: 50,
-          height: 70,
-          paddingBottom: Platform.OS === "ios" ? 20 : 10,
-          borderTopWidth: 0,
-          overflow: "hidden", // required for rounded BlurView corners
-          shadowColor: "#000",
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.2,
-          shadowRadius: 10,
+          borderRadius: 24,
+          height: barHeight,
+          paddingTop: 6,
+          paddingBottom: 6,
+          paddingHorizontal: isNarrow ? 2 : 4,
+          borderWidth: 1,
+          borderTopWidth: 1,
+          borderColor: borderStrong,
+          overflow: "hidden",
+          shadowColor: isDark ? "#000000" : "#0F172A",
+          shadowOffset: { width: 0, height: 8 },
+          shadowOpacity: isDark ? 0.35 : 0.12,
+          shadowRadius: 18,
         },
-        tabBarLabelStyle: {
-          fontSize: 12,
-          fontWeight: "600",
-          marginTop: 2,
+        tabBarItemStyle: {
+          minWidth: 0,
+          paddingHorizontal: isNarrow ? 0 : 1,
+          paddingVertical: 3,
         },
         tabBarIconStyle: {
-          marginTop: 5,
+          width: isNarrow ? 34 : 40,
+          height: 26,
         },
+        tabBarLabel: ({ color, children }) => (
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.72}
+            allowFontScaling={false}
+            style={{
+              color,
+              fontSize: isNarrow ? 9 : isCompact ? 9.5 : 10.5,
+              fontWeight: "600",
+              marginTop: 2,
+              textAlign: "center",
+              width: "100%",
+              paddingHorizontal: 1,
+            }}
+          >
+            {children}
+          </Text>
+        ),
+        tabBarAllowFontScaling: false,
       }}
     >
       <Tabs.Screen
@@ -78,16 +116,38 @@ export default function GatekeeperTabsLayout() {
         options={{
           title: "Visitors",
           tabBarIcon: ({ color, focused }) => (
-            <Feather name="users" size={focused ? 26 : 22} color={color} />
+            <View
+              style={{
+                width: 38,
+                height: 26,
+                borderRadius: 10,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: focused ? tintText + "1A" : "transparent",
+              }}
+            >
+              <Feather name="users" size={18} color={color} />
+            </View>
           ),
         }}
       />
       <Tabs.Screen
         name="scanner"
         options={{
-          title: "Scanner",
+          title: "Scan",
           tabBarIcon: ({ color, focused }) => (
-            <Feather name="camera" size={focused ? 26 : 22} color={color} />
+            <View
+              style={{
+                width: 38,
+                height: 26,
+                borderRadius: 10,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: focused ? tintText + "1A" : "transparent",
+              }}
+            >
+              <Feather name="maximize" size={18} color={color} />
+            </View>
           ),
         }}
       />
@@ -97,7 +157,18 @@ export default function GatekeeperTabsLayout() {
           title: "Vehicles",
           ...hideTab("VEHICLE_SEARCH"),
           tabBarIcon: ({ color, focused }) => (
-            <Feather name="search" size={focused ? 26 : 22} color={color} />
+            <View
+              style={{
+                width: 38,
+                height: 26,
+                borderRadius: 10,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: focused ? tintText + "1A" : "transparent",
+              }}
+            >
+              <Feather name="search" size={18} color={color} />
+            </View>
           ),
         }}
       />
@@ -107,7 +178,18 @@ export default function GatekeeperTabsLayout() {
           title: "Packages",
           ...hideTab("DELIVERY_MANAGEMENT"),
           tabBarIcon: ({ color, focused }) => (
-            <Feather name="package" size={focused ? 26 : 22} color={color} />
+            <View
+              style={{
+                width: 38,
+                height: 26,
+                borderRadius: 10,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: focused ? tintText + "1A" : "transparent",
+              }}
+            >
+              <Feather name="package" size={18} color={color} />
+            </View>
           ),
         }}
       />
@@ -116,7 +198,18 @@ export default function GatekeeperTabsLayout() {
         options={{
           title: "Intercom",
           tabBarIcon: ({ color, focused }) => (
-            <Feather name="phone" size={focused ? 26 : 22} color={color} />
+            <View
+              style={{
+                width: 38,
+                height: 26,
+                borderRadius: 10,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: focused ? tintText + "1A" : "transparent",
+              }}
+            >
+              <Feather name="phone" size={18} color={color} />
+            </View>
           ),
         }}
       />
@@ -125,7 +218,18 @@ export default function GatekeeperTabsLayout() {
         options={{
           title: "Profile",
           tabBarIcon: ({ color, focused }) => (
-            <Feather name="user" size={focused ? 26 : 22} color={color} />
+            <View
+              style={{
+                width: 38,
+                height: 26,
+                borderRadius: 10,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: focused ? tintText + "1A" : "transparent",
+              }}
+            >
+              <Feather name="user" size={18} color={color} />
+            </View>
           ),
         }}
       />

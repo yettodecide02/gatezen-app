@@ -183,7 +183,7 @@ export default function Passes() {
           >
             Date Range
           </Text>
-          <View style={{ flexDirection: "row", gap: 8 }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
             <Pressable
               onPress={() => {
                 if (Platform.OS === "android") {
@@ -201,10 +201,11 @@ export default function Passes() {
               }}
               style={{
                 flex: 1,
+                minWidth: 105,
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 6,
-                backgroundColor: isDark ? "#111" : "#F8FAFC",
+                backgroundColor: isDark ? "#0F1623" : "#F8FAFC",
                 borderRadius: 10,
                 borderWidth: 1,
                 borderColor: borderCol,
@@ -212,7 +213,7 @@ export default function Passes() {
               }}
             >
               <Feather name="calendar" size={13} color={muted} />
-              <Text style={{ fontSize: 13, color: text }}>
+              <Text style={{ flex: 1, minWidth: 0, fontSize: 13, color: text }} numberOfLines={1}>
                 {fmtShort(from)}
               </Text>
             </Pressable>
@@ -237,10 +238,11 @@ export default function Passes() {
               }}
               style={{
                 flex: 1,
+                minWidth: 105,
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 6,
-                backgroundColor: isDark ? "#111" : "#F8FAFC",
+                backgroundColor: isDark ? "#0F1623" : "#F8FAFC",
                 borderRadius: 10,
                 borderWidth: 1,
                 borderColor: borderCol,
@@ -248,7 +250,9 @@ export default function Passes() {
               }}
             >
               <Feather name="calendar" size={13} color={muted} />
-              <Text style={{ fontSize: 13, color: text }}>{fmtShort(to)}</Text>
+              <Text style={{ flex: 1, minWidth: 0, fontSize: 13, color: text }} numberOfLines={1}>
+                {fmtShort(to)}
+              </Text>
             </Pressable>
             <Pressable
               onPress={load}
@@ -259,9 +263,10 @@ export default function Passes() {
                 backgroundColor: tint,
                 alignItems: "center",
                 justifyContent: "center",
+                flexShrink: 0,
               }}
             >
-              <Text style={{ fontSize: 13, fontWeight: "600", color: "#fff" }}>
+              <Text style={{ fontSize: 13, fontWeight: "700", color: "#fff" }}>
                 Go
               </Text>
             </Pressable>
@@ -328,16 +333,25 @@ export default function Passes() {
                   >
                     <Feather name={sc.icon} size={18} color={sc.color} />
                   </View>
-                  <View style={{ flex: 1 }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
                     <View
                       style={{
                         flexDirection: "row",
                         alignItems: "center",
                         justifyContent: "space-between",
+                        gap: 8,
                       }}
                     >
                       <Text
-                        style={{ fontSize: 15, fontWeight: "600", color: text }}
+                        style={{
+                          flex: 1,
+                          minWidth: 0,
+                          fontSize: 15,
+                          fontWeight: "600",
+                          color: text,
+                        }}
+                        numberOfLines={1}
+                        ellipsizeMode="tail"
                       >
                         {v.name || v.visitorName || "Visitor"}
                       </Text>
@@ -347,6 +361,7 @@ export default function Passes() {
                           paddingVertical: 3,
                           borderRadius: 8,
                           backgroundColor: sc.color + "20",
+                          flexShrink: 0,
                         }}
                       >
                         <Text

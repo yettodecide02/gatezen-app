@@ -99,26 +99,37 @@ export async function getCurrentPlan(): Promise<{
   }
 }
 
-export async function logout() {
-  try {
-    const currentToken = await getToken();
-    if (currentToken) {
-      const { unregisterPushNotifications } = await import("@/lib/notifications");
-      await unregisterPushNotifications(currentToken).catch(() => {});
-    }
-  } catch {}
+let _logoutInFlight: Promise<void> | null = null;
 
-  try {
-    await supabase.auth.signOut();
-  } catch {}
-  await clearToken();
-  await clearUser();
-  // Run all registered cleanup callbacks (e.g. clear AppContext, clear overstay cache)
-  _logoutCallbacks.forEach((cb) => {
+export async function logout() {
+  if (_logoutInFlight) {
+    return _logoutInFlight;
+  }
+  _logoutInFlight = (async () => {
     try {
-      cb();
-    } catch (e) {
-      console.error("Logout callback error:", e);
-    }
+      const currentToken = await getToken();
+      await clearToken();
+      await clearUser();
+      if (currentToken) {
+        const { unregisterPushNotifications } = await import("@/lib/notifications");
+        await unregisterPushNotifications(currentToken).catch(() => {});
+      }
+    } catch {}
+
+    try {
+      await supabase.auth.signOut();
+    } catch {}
+    // Run all registered cleanup callbacks (e.g. clear AppContext, clear overstay cache)
+    _logoutCallbacks.forEach((cb) => {
+      try {
+        cb();
+      } catch (e) {
+        console.error("Logout callback error:", e);
+      }
+    });
+  })().finally(() => {
+    _logoutInFlight = null;
   });
+
+  return _logoutInFlight;
 }

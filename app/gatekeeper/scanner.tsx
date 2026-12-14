@@ -6,8 +6,10 @@ import {
   Pressable,
   Vibration,
   ActivityIndicator,
+  Linking,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useIsFocused } from "@react-navigation/native";
 import { Camera, CameraView } from "expo-camera";
 import { Feather } from "@expo/vector-icons";
 import axios from "axios";
@@ -20,6 +22,7 @@ import { config } from "@/lib/config";
 import { router } from "expo-router";
 
 export default function GatekeeperScanner() {
+  const isFocused = useIsFocused();
   const theme = useColorScheme() ?? "light";
   const isDark = theme === "dark";
   const bg = useThemeColor({}, "background");
@@ -160,6 +163,40 @@ export default function GatekeeperScanner() {
           Please enable camera permissions in your device settings to scan QR
           codes.
         </Text>
+        <View style={{ flexDirection: "row", gap: 10, marginTop: 6 }}>
+          <Pressable
+            onPress={async () => {
+              const { status } = await Camera.requestCameraPermissionsAsync();
+              setHasPermission(status === "granted");
+            }}
+            style={({ pressed }) => ({
+              paddingHorizontal: 16,
+              paddingVertical: 10,
+              borderRadius: 10,
+              backgroundColor: tint,
+              opacity: pressed ? 0.8 : 1,
+            })}
+          >
+            <Text style={{ color: "#FFFFFF", fontWeight: "700", fontSize: 13 }}>
+              Grant Permission
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => Linking.openSettings().catch(() => {})}
+            style={({ pressed }) => ({
+              paddingHorizontal: 16,
+              paddingVertical: 10,
+              borderRadius: 10,
+              borderWidth: 1,
+              borderColor: borderCol,
+              opacity: pressed ? 0.8 : 1,
+            })}
+          >
+            <Text style={{ color: text, fontWeight: "600", fontSize: 13 }}>
+              Open Settings
+            </Text>
+          </Pressable>
+        </View>
       </View>
     );
   }
@@ -168,13 +205,14 @@ export default function GatekeeperScanner() {
   return (
     <View style={{ flex: 1, backgroundColor: "#000" }}>
       {/* Camera */}
-      <CameraView
-        style={{ flex: 1 }}
-        barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
-        onBarcodeScanned={
-          scanning && !loading ? handleBarCodeScanned : undefined
-        }
-      >
+      {isFocused && (
+        <CameraView
+          style={{ flex: 1 }}
+          barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+          onBarcodeScanned={
+            scanning && !loading ? handleBarCodeScanned : undefined
+          }
+        >
         {/* Overlay */}
         <View
           pointerEvents={visitor ? "none" : "auto"}
@@ -236,9 +274,10 @@ export default function GatekeeperScanner() {
           <View
             style={{
               position: "absolute",
-              bottom: insets.bottom + 24,
+              bottom: Math.max(insets.bottom, 10) + 92,
               alignItems: "center",
               gap: 10,
+              paddingHorizontal: 20,
             }}
           >
             <Text style={{ color: "rgba(255,255,255,0.45)", fontSize: 11 }}>
@@ -267,6 +306,7 @@ export default function GatekeeperScanner() {
           </View>
         </View>
       </CameraView>
+      )}
 
       {/* ── Visitor result bottom sheet ── */}
       {visitor && (

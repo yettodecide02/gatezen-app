@@ -4,13 +4,11 @@ import {
   Text,
   StyleSheet,
   Animated,
-  Dimensions,
   TouchableOpacity,
+  useWindowDimensions,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
-
-const { width } = Dimensions.get("window");
 
 export type ToastType = "error" | "success" | "warning" | "info";
 
@@ -22,10 +20,10 @@ const TOAST_CONFIG: Record<
     icon: React.ComponentProps<typeof Feather>["name"];
   }
 > = {
-  success: { bg: "#10b981", border: "#059669", icon: "check-circle" },
-  error: { bg: "#ef4444", border: "#dc2626", icon: "x-circle" },
-  warning: { bg: "#f59e0b", border: "#d97706", icon: "alert-triangle" },
-  info: { bg: "#3b82f6", border: "#2563eb", icon: "info" },
+  success: { bg: "#059669", border: "#34D399", icon: "check-circle" },
+  error: { bg: "#DC2626", border: "#FCA5A5", icon: "x-circle" },
+  warning: { bg: "#D97706", border: "#FCD34D", icon: "alert-triangle" },
+  info: { bg: "#0A7EA4", border: "#7DD3FC", icon: "info" },
 };
 
 interface ToastProps {
@@ -36,6 +34,8 @@ interface ToastProps {
 }
 
 const Toast: React.FC<ToastProps> = ({ visible, message, type, onHide }) => {
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const translateY = useRef(new Animated.Value(-120)).current;
   const opacity = useRef(new Animated.Value(0)).current;
   const scaleAnim = useRef(new Animated.Value(0.92)).current;
@@ -46,17 +46,17 @@ const Toast: React.FC<ToastProps> = ({ visible, message, type, onHide }) => {
     Animated.parallel([
       Animated.timing(translateY, {
         toValue: -120,
-        duration: 280,
+        duration: 240,
         useNativeDriver: true,
       }),
       Animated.timing(opacity, {
         toValue: 0,
-        duration: 280,
+        duration: 240,
         useNativeDriver: true,
       }),
       Animated.timing(scaleAnim, {
         toValue: 0.92,
-        duration: 280,
+        duration: 240,
         useNativeDriver: true,
       }),
     ]).start(() => onHide());
@@ -64,7 +64,7 @@ const Toast: React.FC<ToastProps> = ({ visible, message, type, onHide }) => {
 
   useEffect(() => {
     if (visible) {
-      Animated.parallel([
+      const anim = Animated.parallel([
         Animated.spring(translateY, {
           toValue: 0,
           useNativeDriver: true,
@@ -73,7 +73,7 @@ const Toast: React.FC<ToastProps> = ({ visible, message, type, onHide }) => {
         }),
         Animated.timing(opacity, {
           toValue: 1,
-          duration: 250,
+          duration: 220,
           useNativeDriver: true,
         }),
         Animated.spring(scaleAnim, {
@@ -82,34 +82,43 @@ const Toast: React.FC<ToastProps> = ({ visible, message, type, onHide }) => {
           tension: 80,
           friction: 10,
         }),
-      ]).start();
+      ]);
+      anim.start();
 
       const duration = type === "error" || type === "warning" ? 4500 : 3000;
       timerRef.current = setTimeout(dismiss, duration);
       return () => {
+        anim.stop();
         if (timerRef.current) clearTimeout(timerRef.current);
       };
     }
-  }, [visible, type, dismiss, translateY, opacity, scaleAnim]);
+  }, [visible, type, message, dismiss, translateY, opacity, scaleAnim]);
 
   if (!visible) return null;
 
   const cfg = TOAST_CONFIG[type] ?? TOAST_CONFIG.info;
+  const maxToastW = Math.min(width - 28, 480);
+  const minToastW = Math.min(width * 0.72, 260);
 
   return (
-    <SafeAreaView style={styles.container} pointerEvents="box-none">
+    <View
+      style={[styles.container, { paddingTop: Math.max(insets.top, 10) + 6 }]}
+      pointerEvents="box-none"
+    >
       <Animated.View
         style={[
           styles.toast,
           {
             backgroundColor: cfg.bg,
             borderLeftColor: cfg.border,
+            maxWidth: maxToastW,
+            minWidth: minToastW,
             transform: [{ translateY }, { scale: scaleAnim }],
             opacity,
           },
         ]}
       >
-        <Feather name={cfg.icon} size={20} color="#fff" style={styles.icon} />
+        <Feather name={cfg.icon} size={19} color="#fff" style={styles.icon} />
         <Text style={styles.message} numberOfLines={3}>
           {message}
         </Text>
@@ -118,10 +127,10 @@ const Toast: React.FC<ToastProps> = ({ visible, message, type, onHide }) => {
           style={styles.closeBtn}
           hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         >
-          <Feather name="x" size={16} color="rgba(255,255,255,0.85)" />
+          <Feather name="x" size={16} color="rgba(255,255,255,0.88)" />
         </TouchableOpacity>
       </Animated.View>
-    </SafeAreaView>
+    </View>
   );
 };
 
@@ -133,31 +142,29 @@ const styles = StyleSheet.create({
     right: 0,
     zIndex: 9999,
     alignItems: "center",
-    paddingTop: 8,
-  } as any,
+  },
   toast: {
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderRadius: 14,
+    paddingVertical: 13,
+    borderRadius: 16,
     borderLeftWidth: 4,
-    marginHorizontal: 16,
-    maxWidth: Math.min(width - 32, 480),
-    minWidth: Math.min(width * 0.75, 280),
+    marginHorizontal: 14,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.22,
-    shadowRadius: 10,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    elevation: 10,
   },
   icon: { marginRight: 10, flexShrink: 0 },
   message: {
     flex: 1,
+    minWidth: 0,
     color: "#ffffff",
-    fontSize: 14,
-    fontWeight: "500",
-    lineHeight: 20,
+    fontSize: 13.5,
+    fontWeight: "600",
+    lineHeight: 19,
   },
   closeBtn: { marginLeft: 10, flexShrink: 0 },
 });

@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { Feather } from "@expo/vector-icons";
 import axios from "axios";
+import ResponsiveGrid from "@/components/ResponsiveGrid";
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import {
@@ -22,8 +23,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import ConfirmModal from "@/components/ConfirmModal";
 import { SkeletonStatCard } from "@/components/SkeletonLoader";
 import Toast from "@/components/Toast";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { useThemeColors } from "@/hooks/useThemeColors";
+import { useResponsive } from "@/hooks/useResponsive";
 import { useToast } from "@/hooks/useToast";
 import { logout } from "@/lib/auth";
 import { useAppContext } from "@/contexts/AppContext";
@@ -58,6 +59,7 @@ function StatCard({
   textColor,
   muted,
   onPress,
+  style,
 }) {
   const isDark = theme === "dark";
   const Wrapper = onPress ? TouchableOpacity : View;
@@ -68,9 +70,10 @@ function StatCard({
       style={[
         styles.statCard,
         {
-          backgroundColor: isDark ? "#1A1A1A" : "#FFFFFF",
-          borderColor: isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)",
+          backgroundColor: isDark ? "#161B22" : "#FFFFFF",
+          borderColor: isDark ? "rgba(240,246,252,0.09)" : "rgba(15,23,42,0.08)",
         },
+        style,
       ]}
     >
       <View
@@ -78,50 +81,64 @@ function StatCard({
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "space-between",
+          gap: 6,
           marginBottom: 8,
         }}
       >
         <View
           style={[
             styles.statIconWrap,
-            { backgroundColor: `${accentColor}1A`, marginBottom: 0 },
+            { backgroundColor: `${accentColor}1A`, marginBottom: 0, flexShrink: 0 },
           ]}
         >
           <Feather name={icon} size={18} color={accentColor} />
         </View>
-        <Text style={[styles.statValue, { color: textColor }]}>{value}</Text>
+        <Text
+          style={[styles.statValue, { color: textColor, flexShrink: 1 }]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+        >
+          {value}
+        </Text>
       </View>
       <Text style={[styles.statTitle, { color: muted }]} numberOfLines={1}>
         {title}
       </Text>
-      {hint && <Text style={[styles.statHint, { color: muted }]}>{hint}</Text>}
+      {hint && (
+        <Text style={[styles.statHint, { color: muted }]} numberOfLines={1}>
+          {hint}
+        </Text>
+      )}
     </Wrapper>
   );
 }
 
 // ─── Action Tile ─────────────────────────────
-function ActionTile({ icon, label, desc, color, onPress, theme }) {
+function ActionTile({ icon, label, desc, color, onPress, theme, style }) {
   const isDark = theme === "dark";
   return (
     <TouchableOpacity
       style={[
         styles.actionTile,
         {
-          backgroundColor: isDark ? "#1A1A1A" : "#FFFFFF",
-          borderColor: isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)",
+          backgroundColor: isDark ? "#161B22" : "#FFFFFF",
+          borderColor: isDark ? "rgba(240,246,252,0.09)" : "rgba(15,23,42,0.08)",
         },
+        style,
       ]}
       onPress={onPress}
       activeOpacity={0.75}
     >
       <View style={[styles.actionTileIcon, { backgroundColor: `${color}1A` }]}>
-        <Feather name={icon} size={22} color={color} />
+        <Feather name={icon} size={21} color={color} />
       </View>
       <Text
         style={[
           styles.actionTileLabel,
-          { color: isDark ? "#F1F5F9" : "#0F172A" },
+          { color: isDark ? "#F8FAFC" : "#0F172A" },
         ]}
+        numberOfLines={1}
+        ellipsizeMode="tail"
       >
         {label}
       </Text>
@@ -130,6 +147,8 @@ function ActionTile({ icon, label, desc, color, onPress, theme }) {
           styles.actionTileDesc,
           { color: isDark ? "#94A3B8" : "#64748B" },
         ]}
+        numberOfLines={1}
+        ellipsizeMode="tail"
       >
         {desc}
       </Text>
@@ -355,14 +374,25 @@ function AnnouncementModal({
 }
 
 export default function AdminDashboard() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const textColor = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const muted = isDark ? "#94A3B8" : "#64748B";
+  const {
+    theme,
+    isDark,
+    bg,
+    surface,
+    cardBg,
+    text: textColor,
+    muted,
+    tint,
+    tintText,
+    tintSoft,
+    borderCol,
+  } = useThemeColors();
+  const {
+    contentMaxWidth,
+    horizontalPadding,
+    statColumns,
+    actionColumns,
+  } = useResponsive();
   const insets = useSafeAreaInsets();
 
   const [showAnnouncementModal, setShowAnnouncementModal] = useState(false);
@@ -498,12 +528,12 @@ export default function AdminDashboard() {
           </View>
         </View>
         <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
-          <View style={styles.statsGrid}>
+          <ResponsiveGrid columns={statColumns} gap={12}>
             <SkeletonStatCard />
             <SkeletonStatCard />
             <SkeletonStatCard />
             <SkeletonStatCard />
-          </View>
+          </ResponsiveGrid>
         </ScrollView>
       </View>
     );
@@ -516,25 +546,30 @@ export default function AdminDashboard() {
         style={[
           styles.headerBar,
           {
-            paddingTop: Math.max(insets.top, 20),
+            paddingTop: Math.max(insets.top, 14) + 4,
+            paddingHorizontal: horizontalPadding,
+            backgroundColor: surface,
             borderBottomColor: borderCol,
-            backgroundColor: bg,
           },
         ]}
       >
         <View style={styles.headerLeft}>
-          <View style={[styles.adminBadge, { backgroundColor: tint }]}>
-            <Feather
-              name="shield"
-              size={18}
-              color={isDark ? "#11181C" : "#ffffff"}
-            />
+          <View style={[styles.adminBadge, { backgroundColor: tintSoft }]}>
+            <Feather name="shield" size={18} color={tintText} />
           </View>
-          <View>
-            <Text style={[styles.headerTitle, { color: textColor }]}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text
+              style={[styles.headerTitle, { color: textColor }]}
+              numberOfLines={1}
+            >
               Admin Dashboard
             </Text>
-            <Text style={[styles.headerSub, { color: muted }]}>{today}</Text>
+            <Text
+              style={[styles.headerSub, { color: muted }]}
+              numberOfLines={1}
+            >
+              {today}
+            </Text>
           </View>
         </View>
         <TouchableOpacity
@@ -556,9 +591,19 @@ export default function AdminDashboard() {
           />
         }
       >
-        <View style={styles.content}>
+        <View
+          style={[
+            styles.content,
+            {
+              paddingHorizontal: horizontalPadding,
+              maxWidth: contentMaxWidth,
+              width: "100%",
+              alignSelf: "center",
+            },
+          ]}
+        >
           {/* KPI Stats */}
-          <View style={styles.statsGrid}>
+          <ResponsiveGrid columns={statColumns} gap={10}>
             <StatCard
               icon="dollar-sign"
               title="Outstanding Dues"
@@ -602,7 +647,7 @@ export default function AdminDashboard() {
               muted={muted}
               onPress={() => router.push("/admin/residents")}
             />
-          </View>
+          </ResponsiveGrid>
 
           {/* Quick Actions */}
           <View
@@ -617,7 +662,7 @@ export default function AdminDashboard() {
               tint={tint}
               textColor={textColor}
             />
-            <View style={styles.actionsGrid}>
+            <ResponsiveGrid columns={actionColumns} gap={10}>
               <ActionTile
                 icon="home"
                 label="Community"
@@ -652,71 +697,72 @@ export default function AdminDashboard() {
                   theme={theme}
                 />
               )}
-              {showAllActions && (
-                <>
-                  {enabledFeatures.includes("NOTICE_BOARD") && (
-                    <ActionTile
-                      icon="clipboard"
-                      label="Notice Board"
-                      desc="Post notices"
-                      color="#F97316"
-                      onPress={() => router.push("/admin/notice-board")}
-                      theme={theme}
-                    />
-                  )}
-                  {enabledFeatures.includes("SURVEYS") && (
-                    <ActionTile
-                      icon="bar-chart-2"
-                      label="Surveys"
-                      desc="Create & review"
-                      color="#10B981"
-                      onPress={() => router.push("/admin/surveys")}
-                      theme={theme}
-                    />
-                  )}
-                  {enabledFeatures.includes("ELECTION_POLLS") && (
-                    <ActionTile
-                      icon="check-square"
-                      label="Polls"
-                      desc="Election polls"
-                      color="#8B5CF6"
-                      onPress={() => router.push("/admin/election-polls")}
-                      theme={theme}
-                    />
-                  )}
-                  {enabledFeatures.includes("VEHICLE_MANAGEMENT") && (
-                    <ActionTile
-                      icon="truck"
-                      label="Vehicles"
-                      desc="Approve vehicles"
-                      color="#0EA5E9"
-                      onPress={() => router.push("/admin/vehicles")}
-                      theme={theme}
-                    />
-                  )}
-                  {enabledFeatures.includes("RENT_A_PARKING") && (
-                    <ActionTile
-                      icon="map-pin"
-                      label="Parking"
-                      desc="Manage spots"
-                      color="#EC4899"
-                      onPress={() => router.push("/admin/parking")}
-                      theme={theme}
-                    />
-                  )}
-                  {enabledFeatures.includes("MEETING_ALIGNMENT") && (
-                    <ActionTile
-                      icon="users"
-                      label="Meetings"
-                      desc="Schedule & RSVP"
-                      color="#22C55E"
-                      onPress={() => router.push("/admin/meetings")}
-                      theme={theme}
-                    />
-                  )}
-                </>
+              {showAllActions &&
+                enabledFeatures.includes("NOTICE_BOARD") && (
+                  <ActionTile
+                    icon="clipboard"
+                    label="Notice Board"
+                    desc="Post notices"
+                    color="#F97316"
+                    onPress={() => router.push("/admin/notice-board")}
+                    theme={theme}
+                  />
+                )}
+              {showAllActions && enabledFeatures.includes("SURVEYS") && (
+                <ActionTile
+                  icon="bar-chart-2"
+                  label="Surveys"
+                  desc="Create & review"
+                  color="#10B981"
+                  onPress={() => router.push("/admin/surveys")}
+                  theme={theme}
+                />
               )}
-            </View>
+              {showAllActions &&
+                enabledFeatures.includes("ELECTION_POLLS") && (
+                  <ActionTile
+                    icon="check-square"
+                    label="Polls"
+                    desc="Election polls"
+                    color="#8B5CF6"
+                    onPress={() => router.push("/admin/election-polls")}
+                    theme={theme}
+                  />
+                )}
+              {showAllActions &&
+                enabledFeatures.includes("VEHICLE_MANAGEMENT") && (
+                  <ActionTile
+                    icon="truck"
+                    label="Vehicles"
+                    desc="Approve vehicles"
+                    color="#0EA5E9"
+                    onPress={() => router.push("/admin/vehicles")}
+                    theme={theme}
+                  />
+                )}
+              {showAllActions &&
+                enabledFeatures.includes("RENT_A_PARKING") && (
+                  <ActionTile
+                    icon="map-pin"
+                    label="Parking"
+                    desc="Manage spots"
+                    color="#EC4899"
+                    onPress={() => router.push("/admin/parking")}
+                    theme={theme}
+                  />
+                )}
+              {showAllActions &&
+                enabledFeatures.includes("MEETING_ALIGNMENT") && (
+                  <ActionTile
+                    icon="users"
+                    label="Meetings"
+                    desc="Schedule & RSVP"
+                    color="#22C55E"
+                    onPress={() => router.push("/admin/meetings")}
+                    theme={theme}
+                  />
+                )}
+            </ResponsiveGrid>
             {[
               "NOTICE_BOARD",
               "SURVEYS",
@@ -1137,7 +1183,13 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
     borderBottomWidth: 1,
   },
-  headerLeft: { flexDirection: "row", alignItems: "center", gap: 12 },
+  headerLeft: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
   adminBadge: {
     width: 40,
     height: 40,
@@ -1166,8 +1218,9 @@ const styles = StyleSheet.create({
   // Stats
   statsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   statCard: {
-    width: "48%",
-    borderRadius: 14,
+    flexGrow: 1,
+    flexBasis: "45%",
+    borderRadius: 16,
     borderWidth: 1,
     padding: 14,
     gap: 6,
@@ -1199,8 +1252,9 @@ const styles = StyleSheet.create({
   // Actions grid
   actionsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   actionTile: {
-    width: "48%",
-    borderRadius: 12,
+    flexGrow: 1,
+    flexBasis: "45%",
+    borderRadius: 14,
     borderWidth: 1,
     padding: 14,
     gap: 4,
@@ -1260,7 +1314,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  listInfo: { flex: 1, gap: 2 },
+  listInfo: { flex: 1, minWidth: 0, gap: 2 },
   listPrimary: { fontSize: 14, fontWeight: "600" },
   listSecondary: { fontSize: 12 },
   listCaption: { fontSize: 11 },
@@ -1291,10 +1345,14 @@ const styles = StyleSheet.create({
   // Modal
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.55)",
+    backgroundColor: "rgba(2,6,23,0.58)",
     justifyContent: "flex-end",
+    alignItems: "center",
   },
   modal: {
+    width: "100%",
+    maxWidth: 540,
+    maxHeight: "88%",
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingBottom: 20,

@@ -1,6 +1,7 @@
 import React from "react";
 import {
   ActivityIndicator,
+  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -22,11 +23,11 @@ interface LoadingButtonProps extends TouchableOpacityProps {
 
 const SIZE: Record<
   string,
-  { py: number; px: number; fs: number; is: number; gap: number }
+  { py: number; px: number; fs: number; is: number; gap: number; minH: number }
 > = {
-  sm: { py: 9, px: 16, fs: 13, is: 15, gap: 5 },
-  md: { py: 13, px: 20, fs: 15, is: 18, gap: 8 },
-  lg: { py: 16, px: 24, fs: 16, is: 20, gap: 10 },
+  sm: { py: 9, px: 14, fs: 13, is: 15, gap: 6, minH: 38 },
+  md: { py: 13, px: 20, fs: 15, is: 18, gap: 8, minH: 48 },
+  lg: { py: 15, px: 24, fs: 16, is: 20, gap: 10, minH: 54 },
 };
 
 export default function LoadingButton({
@@ -47,13 +48,29 @@ export default function LoadingButton({
   const isDisabled = disabled || loading;
   const labelColor = variant === "solid" ? textColor : bgColor;
 
+  const solidShadow =
+    variant === "solid" && !isDisabled
+      ? Platform.select({
+          ios: {
+            shadowColor: bgColor,
+            shadowOffset: { width: 0, height: 6 },
+            shadowOpacity: 0.28,
+            shadowRadius: 12,
+          },
+          android: { elevation: 3 },
+          default: {},
+        })
+      : undefined;
+
   return (
     <TouchableOpacity
-      activeOpacity={0.75}
+      activeOpacity={0.78}
       disabled={isDisabled}
       style={[
         styles.base,
+        solidShadow,
         {
+          minHeight: sz.minH,
           paddingVertical: sz.py,
           paddingHorizontal: sz.px,
           gap: sz.gap,
@@ -72,7 +89,11 @@ export default function LoadingButton({
       ) : icon ? (
         <Feather name={icon} size={sz.is} color={labelColor} />
       ) : null}
-      <Text style={[styles.label, { fontSize: sz.fs, color: labelColor }]}>
+      <Text
+        style={[styles.label, { fontSize: sz.fs, color: labelColor }]}
+        numberOfLines={1}
+        ellipsizeMode="tail"
+      >
         {loading ? (loadingLabel ?? label) : label}
       </Text>
     </TouchableOpacity>
@@ -81,10 +102,14 @@ export default function LoadingButton({
 
 const styles = StyleSheet.create({
   base: {
-    borderRadius: 12,
+    borderRadius: 14,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
   },
-  label: { fontWeight: "700", letterSpacing: 0.2 },
+  label: {
+    fontWeight: "700",
+    letterSpacing: 0.2,
+    flexShrink: 1,
+  },
 });

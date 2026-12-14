@@ -149,7 +149,7 @@ export default function GatekeeperProfile() {
         contentContainerStyle={{
           padding: 20,
           gap: 16,
-          paddingBottom: insets.bottom + 24,
+          paddingBottom: Math.max(insets.bottom, 10) + 92,
         }}
       >
         {/* Avatar */}
@@ -215,11 +215,11 @@ export default function GatekeeperProfile() {
                 <View
                   key={s.label}
                   style={{
-                    flex: 1,
-                    minWidth: "40%",
-                    backgroundColor: s.color + "10",
-                    borderRadius: 12,
-                    padding: 12,
+                    flexGrow: 1,
+                    flexBasis: "45%",
+                    backgroundColor: s.color + "12",
+                    borderRadius: 14,
+                    padding: 13,
                     alignItems: "center",
                     gap: 4,
                   }}

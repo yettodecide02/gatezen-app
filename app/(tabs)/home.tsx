@@ -1,8 +1,9 @@
 ﻿// @ts-nocheck
 import Toast from "@/components/Toast";
+import ResponsiveGrid from "@/components/ResponsiveGrid";
 import { useAppContext } from "@/contexts/AppContext";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { useThemeColors } from "@/hooks/useThemeColors";
+import { useResponsive } from "@/hooks/useResponsive";
 import { useToast } from "@/hooks/useToast";
 import { queryKeys } from "@/lib/queryKeys";
 import { fetchResidentDashboard } from "@/lib/queries/resident";
@@ -13,6 +14,7 @@ import { useMemo } from "react";
 import {
   ActivityIndicator,
   Pressable,
+  RefreshControl,
   ScrollView,
   Text,
   View,
@@ -67,7 +69,7 @@ const QUICK_LINKS = [
   },
   {
     key: "help",
-    featureKey: null, // always visible
+    featureKey: null,
     title: "Help",
     subtitle: "Support & FAQs",
     icon: "help-circle",
@@ -96,7 +98,7 @@ const QUICK_LINKS = [
     key: "surveys",
     featureKey: "SURVEYS",
     title: "Surveys",
-    subtitle: "Share your feedback",
+    subtitle: "Share feedback",
     icon: "bar-chart-2",
     href: "/resident/surveys",
     color: "#10B981",
@@ -105,7 +107,7 @@ const QUICK_LINKS = [
     key: "polls",
     featureKey: "ELECTION_POLLS",
     title: "Election Polls",
-    subtitle: "Vote on community matters",
+    subtitle: "Community votes",
     icon: "check-square",
     href: "/resident/election-polls",
     color: "#8B5CF6",
@@ -132,8 +134,8 @@ const QUICK_LINKS = [
     key: "meetings",
     featureKey: "MEETING_ALIGNMENT",
     title: "Meetings",
-    subtitle: "Community meetings",
-    icon: "users",
+    subtitle: "Community meets",
+    icon: "video",
     href: "/resident/meetings",
     color: "#22C55E",
   },
@@ -141,28 +143,45 @@ const QUICK_LINKS = [
     key: "home-planner",
     featureKey: "HOME_PLANNER",
     title: "Home Planner",
-    subtitle: "Maintenance tasks",
-    icon: "clipboard",
+    subtitle: "Tasks & upkeep",
+    icon: "check-circle",
     href: "/resident/home-planner",
     color: "#F97316",
   },
 ];
 
 export default function Dashboard() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const text = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
   const insets = useSafeAreaInsets();
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
+  const {
+    bg,
+    surface,
+    cardBg,
+    text,
+    muted,
+    tint,
+    tintText,
+    tintSoft,
+    borderCol,
+    btnTextColor,
+    cardShadow,
+  } = useThemeColors();
+  const {
+    isCompact,
+    horizontalPadding,
+    contentMaxWidth,
+    statColumns,
+    actionColumns,
+  } = useResponsive();
 
-  const { toast, showWarning, hideToast } = useToast();
+  const { toast, hideToast } = useToast();
   const { user, token, enabledFeatures } = useAppContext();
 
-  const { data: dashboardData, isLoading: loading } = useQuery({
+  const {
+    data: dashboardData,
+    isLoading: loading,
+    isFetching,
+    refetch,
+  } = useQuery({
     queryKey: queryKeys.resident.dashboard(
       user?.id ?? "",
       user?.communityId ?? "",
@@ -170,7 +189,7 @@ export default function Dashboard() {
     queryFn: () =>
       fetchResidentDashboard(token, user!.id, user!.communityId as string),
     enabled: !!user?.id && !!user?.communityId,
-    staleTime: 2 * 60 * 1000, // 2 minutes
+    staleTime: 2 * 60 * 1000,
   });
 
   const stats = {
@@ -229,6 +248,23 @@ export default function Dashboard() {
     [stats],
   );
 
+  const visibleStats = useMemo(
+    () =>
+      STAT_CARDS.filter(
+        (s) => !s.featureKey || enabledFeatures.includes(s.featureKey),
+      ),
+    [STAT_CARDS, enabledFeatures],
+  );
+
+  const visibleQuickLinks = useMemo(
+    () =>
+      QUICK_LINKS.filter(
+        (item) =>
+          !item.featureKey || enabledFeatures.includes(item.featureKey),
+      ),
+    [enabledFeatures],
+  );
+
   const greeting = () => {
     const h = new Date().getHours();
     if (h < 12) return "Good morning";
@@ -236,251 +272,446 @@ export default function Dashboard() {
     return "Good evening";
   };
 
+  const initials = (user?.name || "R")
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase();
+
+  const bottomClearance = Math.max(insets.bottom, 10) + 92;
+
+  const canInvite =
+    enabledFeatures.length === 0 ||
+    enabledFeatures.includes("VISITOR_MANAGEMENT");
+  const canIntercom =
+    enabledFeatures.length === 0 || enabledFeatures.includes("E_INTERCOM");
+  const canSOS =
+    enabledFeatures.length === 0 || enabledFeatures.includes("SOS_ALERT");
+
   return (
-    <View style={{ flex: 1, paddingBottom: 70, backgroundColor: bg }}>
+    <View style={{ flex: 1, backgroundColor: bg }}>
+      {/* Clean Header */}
       <View
         style={{
-          paddingTop: Math.max(insets.top, 16),
-          paddingBottom: 16,
-          paddingHorizontal: 20,
-          backgroundColor: bg,
+          paddingTop: Math.max(insets.top, 14) + 4,
+          paddingBottom: 14,
+          paddingHorizontal: horizontalPadding,
+          backgroundColor: surface,
           borderBottomWidth: 1,
           borderBottomColor: borderCol,
         }}
       >
         <View
           style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
+            width: "100%",
+            maxWidth: contentMaxWidth,
+            alignSelf: "center",
+            gap: 10,
           }}
         >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <View
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: 22,
-                backgroundColor: tint + "18",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Feather name="user" size={20} color={tint} />
-            </View>
-            <View>
-              <Text style={{ fontSize: 12, color: muted, fontWeight: "500" }}>
-                {greeting()}
-              </Text>
-              <Text
-                style={{
-                  fontSize: 18,
-                  fontWeight: "700",
-                  color: text,
-                  marginTop: 1,
-                }}
-              >
-                {loading ? "Loading…" : user?.name?.split(" ")[0] || "Resident"}
-              </Text>
-            </View>
-          </View>
-        </View>
-        {user?.communityName && (
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              marginTop: 10,
-              gap: 5,
-              backgroundColor: tint + "10",
-              paddingHorizontal: 10,
-              paddingVertical: 6,
-              borderRadius: 10,
-              alignSelf: "flex-start",
-            }}
-          >
-            <Feather name="map-pin" size={11} color={tint} />
-            <Text style={{ fontSize: 12, color: tint, fontWeight: "500" }}>
-              {user.communityName}
-              {user.blockName ? ` · Block ${user.blockName}` : ""}
-              {user.unitNumber ? ` · Unit ${user.unitNumber}` : ""}
-            </Text>
-          </View>
-        )}
-      </View>
-
-      <ScrollView
-        contentContainerStyle={{
-          padding: 18,
-          gap: 20,
-          paddingBottom: insets.bottom + 24,
-        }}
-        showsVerticalScrollIndicator={false}
-      >
-        <View>
-          <Text
-            style={{
-              fontSize: 13,
-              fontWeight: "600",
-              color: muted,
-              letterSpacing: 0.5,
-              marginBottom: 10,
-              textTransform: "uppercase",
-            }}
-          >
-            Overview
-          </Text>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-            {STAT_CARDS.filter(
-              (s) => !s.featureKey || enabledFeatures.includes(s.featureKey),
-            ).map((s) => (
-              <Pressable
-                key={s.key}
-                onPress={() => router.push(s.href)}
-                style={({ pressed }) => ({
-                  width: "48%",
-                  backgroundColor: cardBg,
-                  borderRadius: 16,
-                  borderWidth: 1,
-                  borderColor: borderCol,
-                  padding: 16,
-                  opacity: pressed ? 0.8 : 1,
-                })}
-              >
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    marginBottom: 8,
-                  }}
-                >
-                  <View
-                    style={{
-                      width: 36,
-                      height: 36,
-                      borderRadius: 10,
-                      backgroundColor: s.color + "1A",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Feather name={s.icon} size={18} color={s.color} />
-                  </View>
-                  {loading ? (
-                    <ActivityIndicator size="small" color={s.color} />
-                  ) : (
-                    <Text
-                      style={{ fontSize: 28, fontWeight: "700", color: text }}
-                    >
-                      {s.value}
-                    </Text>
-                  )}
-                </View>
-                <Text
-                  style={{
-                    fontSize: 12,
-                    color: muted,
-                    fontWeight: "500",
-                  }}
-                >
-                  {s.title}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        </View>
-
-        <View>
           <View
             style={{
               flexDirection: "row",
               alignItems: "center",
               justifyContent: "space-between",
-              marginBottom: 10,
+              gap: 12,
             }}
           >
-            <Text
+            <View
               style={{
-                fontSize: 13,
-                fontWeight: "600",
-                color: muted,
-                letterSpacing: 0.5,
-                textTransform: "uppercase",
-              }}
-            >
-              Quick Access
-            </Text>
-            <Pressable
-              onPress={() => router.push("/resident/quick-links")}
-              style={({ pressed }) => ({
-                opacity: pressed ? 0.6 : 1,
+                flex: 1,
+                minWidth: 0,
                 flexDirection: "row",
                 alignItems: "center",
-                gap: 3,
-              })}
+                gap: 12,
+              }}
             >
-              <Text style={{ fontSize: 12, fontWeight: "600", color: tint }}>
-                All Services
-              </Text>
-              <Feather name="chevron-right" size={13} color={tint} />
-            </Pressable>
-          </View>
-          <View
-            style={{
-              borderRadius: 16,
-              borderWidth: 1,
-              borderColor: borderCol,
-              backgroundColor: cardBg,
-              overflow: "hidden",
-            }}
-          >
-            {QUICK_LINKS.filter(
-              (item) =>
-                !item.featureKey || enabledFeatures.includes(item.featureKey),
-            ).map((item, idx) => (
+              <View
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 15,
+                  backgroundColor: tintSoft,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0,
+                }}
+              >
+                <Text
+                  style={{ fontSize: 16, fontWeight: "800", color: tintText }}
+                >
+                  {initials}
+                </Text>
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text
+                  style={{ fontSize: 12, color: muted, fontWeight: "500" }}
+                  numberOfLines={1}
+                >
+                  {greeting()}
+                </Text>
+                <Text
+                  style={{
+                    fontSize: isCompact ? 17 : 19,
+                    fontWeight: "800",
+                    color: text,
+                    marginTop: 1,
+                    letterSpacing: -0.3,
+                  }}
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                >
+                  {user?.name || (loading ? "Loading…" : "Resident")}
+                </Text>
+              </View>
+            </View>
+
+            {canSOS && (
               <Pressable
-                key={item.key}
-                onPress={() => router.push(item.href)}
+                onPress={() => router.push("/resident/community/emergency")}
                 style={({ pressed }) => ({
                   flexDirection: "row",
                   alignItems: "center",
-                  padding: 14,
-                  gap: 12,
-                  backgroundColor: pressed
-                    ? isDark
-                      ? "#222"
-                      : "#F8FAFC"
-                    : "transparent",
-                  borderTopWidth: idx > 0 ? 1 : 0,
-                  borderTopColor: borderCol,
+                  gap: 5,
+                  backgroundColor: "rgba(239,68,68,0.12)",
+                  borderWidth: 1,
+                  borderColor: "rgba(239,68,68,0.28)",
+                  paddingHorizontal: 11,
+                  paddingVertical: 8,
+                  borderRadius: 12,
+                  opacity: pressed ? 0.75 : 1,
+                  flexShrink: 0,
                 })}
               >
-                <View
+                <Feather name="alert-triangle" size={14} color="#EF4444" />
+                <Text
                   style={{
-                    width: 38,
-                    height: 38,
-                    borderRadius: 10,
-                    backgroundColor: item.color + "18",
-                    alignItems: "center",
-                    justifyContent: "center",
+                    fontSize: 12,
+                    fontWeight: "800",
+                    color: "#EF4444",
                   }}
                 >
-                  <Feather name={item.icon} size={18} color={item.color} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text
-                    style={{ fontSize: 15, fontWeight: "600", color: text }}
-                  >
-                    {item.title}
-                  </Text>
-                  <Text style={{ fontSize: 12, color: muted, marginTop: 1 }}>
-                    {item.subtitle}
-                  </Text>
-                </View>
-                <Feather name="chevron-right" size={16} color={muted} />
+                  SOS
+                </Text>
               </Pressable>
-            ))}
+            )}
+          </View>
+
+          {user?.communityName ? (
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 6,
+                backgroundColor: tintSoft,
+                paddingHorizontal: 10,
+                paddingVertical: 6,
+                borderRadius: 10,
+                alignSelf: "flex-start",
+                maxWidth: "100%",
+              }}
+            >
+              <Feather
+                name="map-pin"
+                size={12}
+                color={tintText}
+                style={{ flexShrink: 0 }}
+              />
+              <Text
+                style={{
+                  fontSize: 12,
+                  color: tintText,
+                  fontWeight: "600",
+                  flexShrink: 1,
+                }}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+              >
+                {user.communityName}
+                {user.blockName ? ` · Block ${user.blockName}` : ""}
+                {user.unitNumber ? ` · Unit ${user.unitNumber}` : ""}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      </View>
+
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isFetching && !loading}
+            onRefresh={refetch}
+            tintColor={tintText}
+          />
+        }
+        contentContainerStyle={{
+          paddingHorizontal: horizontalPadding,
+          paddingTop: 16,
+          paddingBottom: bottomClearance,
+          alignItems: "center",
+        }}
+      >
+        <View style={{ width: "100%", maxWidth: contentMaxWidth, gap: 20 }}>
+          {/* Primary Action Shortcuts */}
+          {(canInvite || canIntercom) && (
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              {canInvite && (
+                <Pressable
+                  onPress={() => router.push("/resident/visitors")}
+                  style={({ pressed }) => ({
+                    flex: 1,
+                    minWidth: 0,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 7,
+                    backgroundColor: tint,
+                    paddingVertical: 12,
+                    paddingHorizontal: 12,
+                    borderRadius: 14,
+                    opacity: pressed ? 0.85 : 1,
+                  })}
+                >
+                  <Feather name="user-plus" size={16} color={btnTextColor} />
+                  <Text
+                    style={{
+                      fontSize: 13.5,
+                      fontWeight: "700",
+                      color: btnTextColor,
+                    }}
+                    numberOfLines={1}
+                  >
+                    Invite Visitor
+                  </Text>
+                </Pressable>
+              )}
+
+              {canIntercom && (
+                <Pressable
+                  onPress={() => router.push("/resident/security/call")}
+                  style={({ pressed }) => [
+                    cardShadow,
+                    {
+                      flex: 1,
+                      minWidth: 0,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: 7,
+                      backgroundColor: cardBg,
+                      borderWidth: 1,
+                      borderColor: borderCol,
+                      paddingVertical: 12,
+                      paddingHorizontal: 12,
+                      borderRadius: 14,
+                      opacity: pressed ? 0.8 : 1,
+                    },
+                  ]}
+                >
+                  <Feather name="phone-call" size={16} color={tintText} />
+                  <Text
+                    style={{
+                      fontSize: 13.5,
+                      fontWeight: "700",
+                      color: text,
+                    }}
+                    numberOfLines={1}
+                  >
+                    Call Gate
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+          )}
+
+          {/* Overview KPIs */}
+          {visibleStats.length > 0 && (
+            <View style={{ gap: 10 }}>
+              <Text
+                style={{
+                  fontSize: 12,
+                  fontWeight: "700",
+                  color: muted,
+                  letterSpacing: 0.7,
+                  textTransform: "uppercase",
+                }}
+              >
+                Overview
+              </Text>
+              <ResponsiveGrid columns={statColumns} gap={10}>
+                {visibleStats.map((s) => (
+                  <Pressable
+                    key={s.key}
+                    onPress={() => router.push(s.href)}
+                    style={({ pressed }) => [
+                      cardShadow,
+                      {
+                        backgroundColor: cardBg,
+                        borderRadius: 16,
+                        borderWidth: 1,
+                        borderColor: borderCol,
+                        padding: isCompact ? 13 : 15,
+                        opacity: pressed ? 0.82 : 1,
+                      },
+                    ]}
+                  >
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        marginBottom: 10,
+                        gap: 8,
+                      }}
+                    >
+                      <View
+                        style={{
+                          width: 36,
+                          height: 36,
+                          borderRadius: 11,
+                          backgroundColor: s.color + "1A",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          flexShrink: 0,
+                        }}
+                      >
+                        <Feather name={s.icon} size={17} color={s.color} />
+                      </View>
+                      {loading ? (
+                        <ActivityIndicator size="small" color={s.color} />
+                      ) : (
+                        <Text
+                          style={{
+                            fontSize: isCompact ? 22 : 25,
+                            fontWeight: "800",
+                            color: text,
+                            letterSpacing: -0.5,
+                          }}
+                          numberOfLines={1}
+                        >
+                          {s.value}
+                        </Text>
+                      )}
+                    </View>
+                    <Text
+                      style={{
+                        fontSize: 12.5,
+                        color: muted,
+                        fontWeight: "600",
+                      }}
+                      numberOfLines={1}
+                      ellipsizeMode="tail"
+                    >
+                      {s.title}
+                    </Text>
+                  </Pressable>
+                ))}
+              </ResponsiveGrid>
+            </View>
+          )}
+
+          {/* Quick Access Grid */}
+          <View style={{ gap: 10 }}>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 8,
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 12,
+                  fontWeight: "700",
+                  color: muted,
+                  letterSpacing: 0.7,
+                  textTransform: "uppercase",
+                  flex: 1,
+                  minWidth: 0,
+                }}
+                numberOfLines={1}
+              >
+                Quick Access
+              </Text>
+              <Pressable
+                onPress={() => router.push("/resident/quick-links")}
+                style={({ pressed }) => ({
+                  opacity: pressed ? 0.65 : 1,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 3,
+                  flexShrink: 0,
+                })}
+              >
+                <Text
+                  style={{ fontSize: 13, fontWeight: "700", color: tintText }}
+                >
+                  All Services
+                </Text>
+                <Feather name="chevron-right" size={14} color={tintText} />
+              </Pressable>
+            </View>
+
+            <ResponsiveGrid columns={actionColumns} gap={10}>
+              {visibleQuickLinks.map((item) => (
+                <Pressable
+                  key={item.key}
+                  onPress={() => router.push(item.href)}
+                  style={({ pressed }) => [
+                    cardShadow,
+                    {
+                      backgroundColor: cardBg,
+                      borderRadius: 16,
+                      borderWidth: 1,
+                      borderColor: borderCol,
+                      padding: isCompact ? 12 : 14,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 10,
+                      opacity: pressed ? 0.82 : 1,
+                    },
+                  ]}
+                >
+                  <View
+                    style={{
+                      width: 38,
+                      height: 38,
+                      borderRadius: 11,
+                      backgroundColor: item.color + "18",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Feather name={item.icon} size={18} color={item.color} />
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text
+                      style={{
+                        fontSize: 13.5,
+                        fontWeight: "700",
+                        color: text,
+                      }}
+                      numberOfLines={1}
+                      ellipsizeMode="tail"
+                    >
+                      {item.title}
+                    </Text>
+                    <Text
+                      style={{ fontSize: 11, color: muted, marginTop: 1 }}
+                      numberOfLines={1}
+                      ellipsizeMode="tail"
+                    >
+                      {item.subtitle}
+                    </Text>
+                  </View>
+                </Pressable>
+              ))}
+            </ResponsiveGrid>
           </View>
         </View>
       </ScrollView>

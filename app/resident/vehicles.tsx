@@ -2,7 +2,9 @@
 import React, { useCallback, useState } from "react";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -376,10 +378,14 @@ export default function MyVehicles() {
         presentationStyle="pageSheet"
         onRequestClose={() => setShowModal(false)}
       >
-        <View style={{ flex: 1, backgroundColor: bg }}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={{ flex: 1, backgroundColor: bg }}
+        >
           <View
             style={{
-              paddingTop: 20,
+              paddingTop:
+                Platform.OS === "android" ? Math.max(insets.top, 16) : 20,
               paddingBottom: 14,
               paddingHorizontal: 20,
               borderBottomWidth: 1,
@@ -401,7 +407,14 @@ export default function MyVehicles() {
               <Feather name="x" size={22} color={text} />
             </Pressable>
           </View>
-          <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{
+              padding: 20,
+              gap: 16,
+              paddingBottom: insets.bottom + 24,
+            }}
+          >
             {/* Plate */}
             <View style={{ gap: 6 }}>
               <Text
@@ -614,7 +627,7 @@ export default function MyVehicles() {
               )}
             </Pressable>
           </ScrollView>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       <Toast {...toast} onHide={hideToast} />

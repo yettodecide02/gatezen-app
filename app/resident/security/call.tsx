@@ -93,7 +93,11 @@ export default function ResidentIntercom() {
       getUser<{ id?: string }>(),
     ]);
     if (user?.id) setCurrentUserId(user.id);
-    if (!communityId) return;
+    if (!communityId) {
+      setLoadingGK(false);
+      setLoadingRes(false);
+      return;
+    }
     const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
     // Fetch on-duty gatekeeper

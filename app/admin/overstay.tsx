@@ -1,10 +1,10 @@
-// @ts-nocheck
 // app/admin/overstay.tsx
 import { Feather } from "@expo/vector-icons";
+import axios from "axios";
 import { router } from "expo-router";
-import { useState, useEffect } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 import {
-  ActivityIndicator,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -13,80 +13,70 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
-import Toast from "@/components/Toast";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
-import { useToast } from "@/hooks/useToast";
-import { useAppContext } from "@/contexts/AppContext";
-import { queryKeys } from "@/lib/queryKeys";
-import { fetchAdminVisitorLogByDate } from "@/lib/queries/admin";
 import { useQuery } from "@tanstack/react-query";
+
+import ResponsiveGrid from "@/components/ResponsiveGrid";
+import ScreenHeader from "@/components/ScreenHeader";
+import { SkeletonCard, SkeletonStatCard } from "@/components/SkeletonLoader";
+import Toast from "@/components/Toast";
+import { useAppContext } from "@/contexts/AppContext";
+import { useResponsive } from "@/hooks/useResponsive";
+import { useThemeColors } from "@/hooks/useThemeColors";
+import { useToast } from "@/hooks/useToast";
+import { config } from "@/lib/config";
 import {
   DEFAULT_OVERSTAY_LIMITS,
   fetchOverstayLimits,
   formatDuration,
+  type OverstayLimits,
 } from "@/lib/overstayLimits";
+import { fetchAdminVisitorLogByDate } from "@/lib/queries/admin";
+import { queryKeys } from "@/lib/queryKeys";
 
-// ── Visitor type UI config ─────────────────────────────────────
-const TYPE_CONFIG = {
-  DELIVERY: {
-    label: "Delivery",
-    icon: "package",
-    color: "#3B82F6",
-    bg: "#DBEAFE",
-    darkBg: "#0A1E40",
-  },
-  GUEST: {
-    label: "Guest",
-    icon: "user",
-    color: "#8B5CF6",
-    bg: "#EDE9FE",
-    darkBg: "#1E1040",
-  },
-  STAFF: {
-    label: "Staff",
-    icon: "briefcase",
-    color: "#F59E0B",
-    bg: "#FEF3C7",
-    darkBg: "#2D1A00",
-  },
-  CAB_AUTO: {
-    label: "Cab/Auto",
-    icon: "navigation",
-    color: "#06B6D4",
-    bg: "#CFFAFE",
-    darkBg: "#002030",
-  },
-  OTHER: {
-    label: "Visitor",
-    icon: "users",
-    color: "#6B7280",
-    bg: "#F3F4F6",
-    darkBg: "#1C1C1E",
-  },
+type FeatherIconName = ComponentProps<typeof Feather>["name"];
+
+interface VisitorRecord {
+  id: string;
+  name?: string;
+  visitorType?: string;
+  checkInAt?: string;
+  checkOutAt?: string;
+  contact?: string;
+  vehicleNo?: string;
+  user?: {
+    name?: string;
+    unit?: {
+      number?: string;
+    };
+  };
+}
+
+const TYPE_META: Record<string, { label: string; icon: FeatherIconName }> = {
+  DELIVERY: { label: "Delivery", icon: "package" },
+  GUEST: { label: "Guest", icon: "user" },
+  STAFF: { label: "Staff", icon: "briefcase" },
+  CAB_AUTO: { label: "Cab/Auto", icon: "navigation" },
+  OTHER: { label: "Visitor", icon: "users" },
 };
 
-// ── Helpers ────────────────────────────────────────────────────
-function getOverstayMins(checkInAt) {
+function getOverstayMins(checkInAt?: string): number {
   if (!checkInAt) return 0;
   return Math.floor((Date.now() - new Date(checkInAt).getTime()) / 60000);
 }
 
-function getLimit(limits, type) {
-  return (
-    limits[type?.toUpperCase()] ?? limits.OTHER ?? DEFAULT_OVERSTAY_LIMITS.OTHER
-  );
+function getLimit(limits: OverstayLimits, type?: string): number {
+  const key = type?.toUpperCase() as keyof OverstayLimits | undefined;
+  return (key ? limits[key] : undefined) ?? limits.OTHER ?? DEFAULT_OVERSTAY_LIMITS.OTHER;
 }
 
-function isOverstay(visitor, limits) {
+function isOverstay(visitor: VisitorRecord, limits: OverstayLimits): boolean {
   if (!visitor.checkInAt || visitor.checkOutAt) return false;
   return (
     getOverstayMins(visitor.checkInAt) > getLimit(limits, visitor.visitorType)
   );
 }
 
-function formatTime(d) {
+function formatTime(d?: string): string {
   if (!d) return "—";
   return new Date(d).toLocaleTimeString("en-IN", {
     hour: "2-digit",
@@ -95,51 +85,60 @@ function formatTime(d) {
   });
 }
 
-function getUrgency(ovMins, limitMins) {
-  const ratio = ovMins / limitMins;
-  if (ratio >= 3)
+function getUrgency(
+  ovMins: number,
+  limitMins: number,
+  colors: ReturnType<typeof useThemeColors>,
+) {
+  const ratio = limitMins > 0 ? ovMins / limitMins : 1;
+  if (ratio >= 3) {
     return {
-      color: "#EF4444",
-      bg: "#FEE2E2",
-      darkBg: "#3B0000",
+      color: colors.danger,
+      bg: colors.danger + "18",
       label: "Critical",
     };
-  if (ratio >= 1.5)
+  }
+  if (ratio >= 1.5) {
     return {
-      color: "#F59E0B",
-      bg: "#FEF3C7",
-      darkBg: "#2D1A00",
+      color: colors.warning,
+      bg: colors.warning + "18",
       label: "High",
     };
-  return { color: "#F97316", bg: "#FFEDD5", darkBg: "#2D1000", label: "Alert" };
+  }
+  return {
+    color: colors.tintText,
+    bg: colors.tintSoft,
+    label: "Alert",
+  };
 }
 
-// ── Overstay Card ──────────────────────────────────────────────
 function OverstayCard({
   visitor,
   limits,
-  isDark,
-  textColor,
-  muted,
-  borderCol,
+  c,
   onDismiss,
+}: {
+  visitor: VisitorRecord;
+  limits: OverstayLimits;
+  c: ReturnType<typeof useThemeColors>;
+  onDismiss: (id: string) => void;
 }) {
   const type =
-    TYPE_CONFIG[visitor.visitorType?.toUpperCase()] || TYPE_CONFIG.OTHER;
+    TYPE_META[visitor.visitorType?.toUpperCase() ?? ""] || TYPE_META.OTHER;
   const totalMins = getOverstayMins(visitor.checkInAt);
   const limitMins = getLimit(limits, visitor.visitorType);
-  const ovMins = totalMins - limitMins;
-  const urgency = getUrgency(ovMins, limitMins);
-  const cardBg = isDark ? "#1C1C1E" : "#FFFFFF";
+  const ovMins = Math.max(0, totalMins - limitMins);
+  const urgency = getUrgency(ovMins, limitMins, c);
 
   return (
     <View
       style={[
         styles.card,
+        c.cardShadow,
         {
-          backgroundColor: cardBg,
-          borderColor: urgency.color + "50",
-          borderLeftWidth: 4,
+          backgroundColor: c.cardBg,
+          borderColor: c.borderCol,
+          borderLeftWidth: 3,
           borderLeftColor: urgency.color,
         },
       ]}
@@ -149,31 +148,27 @@ function OverstayCard({
         <View
           style={[
             styles.typeIcon,
-            { backgroundColor: isDark ? type.darkBg : type.bg },
+            { backgroundColor: c.fieldBg, borderColor: c.borderCol },
           ]}
         >
-          <Feather name={type.icon} size={18} color={type.color} />
+          <Feather name={type.icon} size={17} color={c.textSecondary} />
         </View>
-        <View style={{ flex: 1 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+
+        <View style={styles.cardTitleCol}>
+          <View style={styles.cardTitleRow}>
             <Text
-              style={[styles.visitorName, { color: textColor }]}
+              style={[styles.visitorName, { color: c.text }]}
               numberOfLines={1}
             >
-              {visitor.name}
+              {visitor.name || "Visitor"}
             </Text>
-            <View
-              style={[
-                styles.urgencyBadge,
-                { backgroundColor: isDark ? urgency.darkBg : urgency.bg },
-              ]}
-            >
+            <View style={[styles.urgencyBadge, { backgroundColor: urgency.bg }]}>
               <Text style={[styles.urgencyText, { color: urgency.color }]}>
                 {urgency.label}
               </Text>
             </View>
           </View>
-          <Text style={[styles.typeLine, { color: muted }]}>
+          <Text style={[styles.typeLine, { color: c.muted }]} numberOfLines={2}>
             {type.label}
             {visitor.user?.name ? ` · Visiting ${visitor.user.name}` : ""}
             {visitor.user?.unit?.number
@@ -181,27 +176,27 @@ function OverstayCard({
               : ""}
           </Text>
         </View>
+
         <TouchableOpacity
           onPress={() => onDismiss(visitor.id)}
-          style={[styles.dismissBtn, { borderColor: borderCol }]}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          style={[
+            styles.dismissBtn,
+            { backgroundColor: c.fieldBg, borderColor: c.borderCol },
+          ]}
         >
-          <Feather name="x" size={14} color={muted} />
+          <Feather name="x" size={14} color={c.muted} />
         </TouchableOpacity>
       </View>
 
       {/* Duration strip */}
-      <View
-        style={[
-          styles.durationStrip,
-          { backgroundColor: isDark ? urgency.darkBg : urgency.bg },
-        ]}
-      >
+      <View style={[styles.durationStrip, { backgroundColor: urgency.bg }]}>
         <Feather name="clock" size={13} color={urgency.color} />
         <Text style={[styles.durationText, { color: urgency.color }]}>
           Inside for{" "}
-          <Text style={{ fontWeight: "800" }}>{formatDuration(totalMins)}</Text>
+          <Text style={{ fontWeight: "700" }}>{formatDuration(totalMins)}</Text>
           {"  ·  "}Overstay:{" "}
-          <Text style={{ fontWeight: "800" }}>{formatDuration(ovMins)}</Text>
+          <Text style={{ fontWeight: "700" }}>{formatDuration(ovMins)}</Text>
           {"  ·  "}Limit: {formatDuration(limitMins)}
         </Text>
       </View>
@@ -209,45 +204,63 @@ function OverstayCard({
       {/* Meta */}
       <View style={styles.metaRow}>
         <View style={styles.metaItem}>
-          <Feather name="log-in" size={12} color={muted} />
-          <Text style={[styles.metaText, { color: muted }]}>
+          <Feather name="log-in" size={12} color={c.muted} />
+          <Text style={[styles.metaText, { color: c.muted }]}>
             Checked in {formatTime(visitor.checkInAt)}
           </Text>
         </View>
-        {visitor.contact && (
+        {visitor.contact ? (
           <View style={styles.metaItem}>
-            <Feather name="phone" size={12} color={muted} />
-            <Text style={[styles.metaText, { color: muted }]}>
+            <Feather name="phone" size={12} color={c.muted} />
+            <Text style={[styles.metaText, { color: c.muted }]}>
               {visitor.contact}
             </Text>
           </View>
-        )}
-        {visitor.vehicleNo && (
+        ) : null}
+        {visitor.vehicleNo ? (
           <View style={styles.metaItem}>
-            <Feather name="truck" size={12} color={muted} />
-            <Text style={[styles.metaText, { color: muted }]}>
+            <Feather name="truck" size={12} color={c.muted} />
+            <Text style={[styles.metaText, { color: c.muted }]}>
               {visitor.vehicleNo}
             </Text>
           </View>
-        )}
+        ) : null}
       </View>
     </View>
   );
 }
 
-// ── Tab Button ─────────────────────────────────────────────────
-function TabBtn({ label, count, active, onPress, isDark, muted }) {
+function TabBtn({
+  label,
+  count,
+  active,
+  onPress,
+  c,
+}: {
+  label: string;
+  count: number;
+  active: boolean;
+  onPress: () => void;
+  c: ReturnType<typeof useThemeColors>;
+}) {
   return (
     <TouchableOpacity
       onPress={onPress}
       style={[
         styles.tabBtn,
         {
-          backgroundColor: active ? "#EF4444" : isDark ? "#2C2C2E" : "#F1F5F9",
+          backgroundColor: active ? c.tint : c.surface,
+          borderColor: active ? c.tint : c.borderCol,
         },
       ]}
     >
-      <Text style={[styles.tabBtnText, { color: active ? "#FFF" : muted }]}>
+      <Text
+        style={[
+          styles.tabBtnText,
+          { color: active ? c.btnTextColor : c.textSecondary },
+        ]}
+        numberOfLines={1}
+      >
         {label}
       </Text>
       {count > 0 && (
@@ -255,14 +268,16 @@ function TabBtn({ label, count, active, onPress, isDark, muted }) {
           style={[
             styles.tabCount,
             {
-              backgroundColor: active ? "rgba(255,255,255,0.25)" : "#EF444420",
+              backgroundColor: active
+                ? "rgba(255,255,255,0.22)"
+                : c.danger + "18",
             },
           ]}
         >
           <Text
             style={[
               styles.tabCountText,
-              { color: active ? "#FFF" : "#EF4444" },
+              { color: active ? c.btnTextColor : c.danger },
             ]}
           >
             {count}
@@ -273,23 +288,14 @@ function TabBtn({ label, count, active, onPress, isDark, muted }) {
   );
 }
 
-// ── Main Screen ────────────────────────────────────────────────
 export default function AdminOverstayAlert() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const textColor = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
-  const muted = isDark ? "#8E8E93" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)";
+  const c = useThemeColors();
+  const { horizontalPadding, contentMaxWidth, statColumns } = useResponsive();
   const insets = useSafeAreaInsets();
-  const pageBg = isDark ? "#111111" : "#F2F2F7";
-  const cardBg = isDark ? "#1C1C1E" : "#FFFFFF";
 
-  const [limits, setLimits] = useState({ ...DEFAULT_OVERSTAY_LIMITS });
-  const [dismissed, setDismissed] = useState(new Set());
+  const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
   const [activeTab, setActiveTab] = useState("ALL");
-  const [ticker, setTicker] = useState(0);
+  const [, setTicker] = useState(0);
 
   const { toast, showSuccess, showError, hideToast } = useToast();
   const { user, token } = useAppContext();
@@ -307,7 +313,7 @@ export default function AdminOverstayAlert() {
     isLoading: loading,
     isFetching,
     refetch,
-  } = useQuery({
+  } = useQuery<VisitorRecord[]>({
     queryKey: queryKeys.admin.visitorLogByDate(
       user?.communityId ?? "",
       fromDate,
@@ -323,20 +329,22 @@ export default function AdminOverstayAlert() {
     enabled: !!user?.communityId,
     staleTime: 2 * 60 * 1000,
   });
+
+  const { data: limits = DEFAULT_OVERSTAY_LIMITS } = useQuery<OverstayLimits>({
+    queryKey: ["admin", "overstayLimits"],
+    queryFn: fetchOverstayLimits,
+    staleTime: 30 * 60 * 1000,
+  });
+
   const refreshing = isFetching && !loading;
 
-  // Refresh durations every 60s
+  // Refresh elapsed minutes every 60s
   useEffect(() => {
     const id = setInterval(() => setTicker((t) => t + 1), 60000);
     return () => clearInterval(id);
   }, []);
 
-  // Load limits once on mount
-  useEffect(() => {
-    fetchOverstayLimits().then((data) => setLimits(data));
-  }, []);
-
-  const handleDismiss = async (id) => {
+  const handleDismiss = async (id: string) => {
     setDismissed((prev) => new Set([...prev, id]));
     try {
       await axios.post(
@@ -356,12 +364,11 @@ export default function AdminOverstayAlert() {
     }
   };
 
-  // ── Computed ────────────────────────────────────────────────
   const allOverstays = visitors.filter(
     (v) => isOverstay(v, limits) && !dismissed.has(v.id),
   );
 
-  const byType = {
+  const byType: Record<string, VisitorRecord[]> = {
     ALL: allOverstays,
     DELIVERY: allOverstays.filter((v) => v.visitorType === "DELIVERY"),
     GUEST: allOverstays.filter((v) => v.visitorType === "GUEST"),
@@ -382,304 +389,317 @@ export default function AdminOverstayAlert() {
     { key: "CAB_AUTO", label: "Cab/Auto" },
   ];
 
-  return (
-    <View style={{ flex: 1, backgroundColor: pageBg }}>
-      {/* ── Header ── */}
-      <View
-        style={[
-          styles.header,
+  const headerRight = (
+    <View style={styles.headerActions}>
+      <Pressable
+        onPress={() => router.push("/admin/overstay-settings")}
+        accessibilityLabel="Configure overstay limits"
+        style={({ pressed }) => [
+          styles.headerIconBtn,
           {
-            paddingTop: Math.max(insets.top, 16),
-            backgroundColor: pageBg,
-            borderBottomColor: borderCol,
+            borderColor: c.borderCol,
+            backgroundColor: pressed ? c.tintSoft : c.fieldBg,
           },
         ]}
       >
-        <View style={styles.headerLeft}>
-          <TouchableOpacity
-            onPress={() => router.back()}
-            style={[
-              styles.backBtn,
-              { borderColor: borderCol, backgroundColor: cardBg },
-            ]}
-          >
-            <Feather name="arrow-left" size={18} color={textColor} />
-          </TouchableOpacity>
-          <View>
-            <Text style={[styles.headerTitle, { color: textColor }]}>
-              Overstay Alerts
-            </Text>
-            <Text style={[styles.headerSub, { color: muted }]}>
-              {loading
-                ? "Loading..."
-                : `${allOverstays.length} active alert${allOverstays.length !== 1 ? "s" : ""}`}
-            </Text>
-          </View>
-        </View>
-
-        {/* Header right: settings + refresh */}
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          <TouchableOpacity
-            onPress={() => router.push("/admin/overstay-settings")}
-            style={[
-              styles.iconBtn,
-              { backgroundColor: cardBg, borderColor: borderCol },
-            ]}
-          >
-            <Feather name="sliders" size={16} color={tint} />
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => refetch()}
-            style={[
-              styles.iconBtn,
-              { backgroundColor: cardBg, borderColor: borderCol },
-            ]}
-          >
-            <Feather name="refresh-cw" size={16} color={tint} />
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* ── Filter Tabs ── */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{ paddingHorizontal: 16, paddingVertical: 10 }}
-        contentContainerStyle={{ gap: 8 }}
+        <Feather name="sliders" size={16} color={c.tintText} />
+      </Pressable>
+      <Pressable
+        onPress={() => refetch()}
+        accessibilityLabel="Refresh overstay alerts"
+        style={({ pressed }) => [
+          styles.headerIconBtn,
+          {
+            borderColor: c.borderCol,
+            backgroundColor: pressed ? c.tintSoft : c.fieldBg,
+          },
+        ]}
       >
-        {TABS.map((tab) => (
-          <TabBtn
-            key={tab.key}
-            label={tab.label}
-            count={byType[tab.key]?.length || 0}
-            active={activeTab === tab.key}
-            onPress={() => setActiveTab(tab.key)}
-            isDark={isDark}
-            muted={muted}
-          />
-        ))}
-      </ScrollView>
+        <Feather name="refresh-cw" size={16} color={c.tintText} />
+      </Pressable>
+    </View>
+  );
+
+  const filterBar = (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={{ borderTopWidth: 1, borderTopColor: c.borderCol }}
+      contentContainerStyle={{
+        paddingHorizontal: horizontalPadding,
+        paddingVertical: 10,
+        gap: 8,
+      }}
+    >
+      {TABS.map((tab) => (
+        <TabBtn
+          key={tab.key}
+          label={tab.label}
+          count={byType[tab.key]?.length || 0}
+          active={activeTab === tab.key}
+          onPress={() => setActiveTab(tab.key)}
+          c={c}
+        />
+      ))}
+    </ScrollView>
+  );
+
+  const stats = [
+    {
+      label: "Total Overstays",
+      value: allOverstays.length,
+      icon: "alert-circle" as FeatherIconName,
+      accent: allOverstays.length > 0 ? c.danger : c.text,
+      iconBg: allOverstays.length > 0 ? c.danger + "18" : c.fieldBg,
+    },
+    {
+      label: "Delivery",
+      value: byType.DELIVERY.length,
+      icon: "package" as FeatherIconName,
+      accent: c.tintText,
+      iconBg: c.tintSoft,
+    },
+    {
+      label: "Guests",
+      value: byType.GUEST.length,
+      icon: "user" as FeatherIconName,
+      accent: c.tintText,
+      iconBg: c.tintSoft,
+    },
+    {
+      label: "Staff",
+      value: byType.STAFF.length,
+      icon: "briefcase" as FeatherIconName,
+      accent: c.warning,
+      iconBg: c.warning + "18",
+    },
+  ];
+
+  return (
+    <View style={[styles.screen, { backgroundColor: c.bg }]}>
+      <ScreenHeader
+        title="Overstay Alerts"
+        subtitle={
+          loading
+            ? "Checking active visitors..."
+            : `${allOverstays.length} active alert${allOverstays.length !== 1 ? "s" : ""}`
+        }
+        rightElement={headerRight}
+        bottomContent={filterBar}
+      />
 
       {loading ? (
-        <View
-          style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
+        <ScrollView
+          contentContainerStyle={{
+            padding: horizontalPadding,
+            paddingBottom: insets.bottom + 32,
+          }}
+          showsVerticalScrollIndicator={false}
         >
-          <ActivityIndicator size="large" color="#EF4444" />
-          <Text style={{ color: muted, marginTop: 12, fontSize: 14 }}>
-            Checking for overstays...
-          </Text>
-        </View>
+          <View
+            style={[
+              styles.contentInner,
+              { maxWidth: contentMaxWidth, alignSelf: "center" },
+            ]}
+          >
+            <ResponsiveGrid columns={statColumns} gap={10}>
+              <SkeletonStatCard />
+              <SkeletonStatCard />
+              <SkeletonStatCard />
+              <SkeletonStatCard />
+            </ResponsiveGrid>
+            <SkeletonCard />
+            <SkeletonCard />
+          </View>
+        </ScrollView>
       ) : (
         <ScrollView
           contentContainerStyle={{
-            paddingHorizontal: 16,
+            paddingHorizontal: horizontalPadding,
+            paddingTop: 14,
             paddingBottom: insets.bottom + 32,
-            gap: 12,
           }}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
               onRefresh={() => refetch()}
-              tintColor="#EF4444"
+              tintColor={c.tint}
             />
           }
         >
-          {/* Summary strip */}
-          {allOverstays.length > 0 && (
-            <View
-              style={[
-                styles.summaryStrip,
-                {
-                  backgroundColor: isDark ? "#1C1400" : "#FFFBEB",
-                  borderColor: isDark ? "#92400E" : "#FCD34D",
-                },
-              ]}
-            >
-              <Feather name="alert-triangle" size={18} color="#F59E0B" />
-              <Text
+          <View
+            style={[
+              styles.contentInner,
+              { maxWidth: contentMaxWidth, alignSelf: "center" },
+            ]}
+          >
+            {/* Summary strip */}
+            {allOverstays.length > 0 && (
+              <View
                 style={[
-                  styles.summaryText,
-                  { color: isDark ? "#FCD34D" : "#92400E" },
+                  styles.summaryStrip,
+                  {
+                    backgroundColor: c.warning + "14",
+                    borderColor: c.warning + "45",
+                  },
                 ]}
               >
-                {[
-                  byType.DELIVERY.length > 0
-                    ? `${byType.DELIVERY.length} delivery`
-                    : "",
-                  byType.GUEST.length > 0 ? `${byType.GUEST.length} guest` : "",
-                  byType.STAFF.length > 0 ? `${byType.STAFF.length} staff` : "",
-                  byType.CAB_AUTO.length > 0
-                    ? `${byType.CAB_AUTO.length} cab`
-                    : "",
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}{" "}
-                overstaying right now
-              </Text>
-            </View>
-          )}
+                <Feather name="alert-triangle" size={16} color={c.warning} />
+                <Text style={[styles.summaryText, { color: c.text }]}>
+                  {[
+                    byType.DELIVERY.length > 0
+                      ? `${byType.DELIVERY.length} delivery`
+                      : "",
+                    byType.GUEST.length > 0
+                      ? `${byType.GUEST.length} guest`
+                      : "",
+                    byType.STAFF.length > 0
+                      ? `${byType.STAFF.length} staff`
+                      : "",
+                    byType.CAB_AUTO.length > 0
+                      ? `${byType.CAB_AUTO.length} cab`
+                      : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}{" "}
+                  overstaying right now
+                </Text>
+              </View>
+            )}
 
-          {/* Stat cards — 2x2 grid */}
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-            {[
-              {
-                label: "Total Overstays",
-                value: allOverstays.length,
-                color: "#EF4444",
-                darkBg: "#3B0000",
-                lightBg: "#FEE2E2",
-                icon: "alert-circle",
-              },
-              {
-                label: "Delivery",
-                value: byType.DELIVERY.length,
-                color: "#3B82F6",
-                darkBg: "#0A1E40",
-                lightBg: "#DBEAFE",
-                icon: "package",
-              },
-              {
-                label: "Guests",
-                value: byType.GUEST.length,
-                color: "#8B5CF6",
-                darkBg: "#1E1040",
-                lightBg: "#EDE9FE",
-                icon: "user",
-              },
-              {
-                label: "Staff",
-                value: byType.STAFF.length,
-                color: "#F59E0B",
-                darkBg: "#2D1A00",
-                lightBg: "#FEF3C7",
-                icon: "briefcase",
-              },
-            ].map((s) => (
+            {/* KPI 2x2 grid */}
+            <ResponsiveGrid columns={statColumns} gap={10}>
+              {stats.map((s) => (
+                <View
+                  key={s.label}
+                  style={[
+                    styles.statCard,
+                    c.cardShadow,
+                    { backgroundColor: c.cardBg, borderColor: c.borderCol },
+                  ]}
+                >
+                  <View style={styles.statTopRow}>
+                    <View
+                      style={[styles.statIcon, { backgroundColor: s.iconBg }]}
+                    >
+                      <Feather name={s.icon} size={15} color={s.accent} />
+                    </View>
+                    <Text style={[styles.statValue, { color: c.text }]}>
+                      {s.value}
+                    </Text>
+                  </View>
+                  <Text
+                    style={[styles.statLabel, { color: c.muted }]}
+                    numberOfLines={1}
+                  >
+                    {s.label}
+                  </Text>
+                </View>
+              ))}
+            </ResponsiveGrid>
+
+            {/* Configured overstay limits summary */}
+            <TouchableOpacity
+              onPress={() => router.push("/admin/overstay-settings")}
+              activeOpacity={0.78}
+              style={[
+                styles.limitsCard,
+                c.cardShadow,
+                { backgroundColor: c.cardBg, borderColor: c.borderCol },
+              ]}
+            >
+              <View style={styles.limitsHeaderRow}>
+                <View
+                  style={[styles.limitsIconWrap, { backgroundColor: c.tintSoft }]}
+                >
+                  <Feather name="sliders" size={14} color={c.tintText} />
+                </View>
+                <Text style={[styles.limitsTitle, { color: c.text }]}>
+                  Overstay Limits
+                </Text>
+                <View style={{ flex: 1 }} />
+                <View
+                  style={[
+                    styles.editChip,
+                    { backgroundColor: c.fieldBg, borderColor: c.borderCol },
+                  ]}
+                >
+                  <Feather name="edit-2" size={11} color={c.tintText} />
+                  <Text style={[styles.editChipText, { color: c.tintText }]}>
+                    Edit Limits
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.limitChipsWrap}>
+                {Object.entries(limits).map(([type, mins]) => {
+                  const cfg = TYPE_META[type] || TYPE_META.OTHER;
+                  return (
+                    <View
+                      key={type}
+                      style={[
+                        styles.limitChip,
+                        { backgroundColor: c.fieldBg, borderColor: c.borderCol },
+                      ]}
+                    >
+                      <Feather name={cfg.icon} size={11} color={c.tintText} />
+                      <Text
+                        style={[
+                          styles.limitChipText,
+                          { color: c.textSecondary },
+                        ]}
+                      >
+                        {cfg.label}:{" "}
+                        <Text style={{ color: c.text, fontWeight: "700" }}>
+                          {formatDuration(mins)}
+                        </Text>
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+            </TouchableOpacity>
+
+            {/* Overstay alerts list */}
+            {sorted.length === 0 ? (
               <View
-                key={s.label}
                 style={[
-                  styles.statCard,
-                  {
-                    backgroundColor: cardBg,
-                    borderColor: borderCol,
-                    width: "48%",
-                  },
+                  styles.emptyCard,
+                  c.cardShadow,
+                  { backgroundColor: c.cardBg, borderColor: c.borderCol },
                 ]}
               >
                 <View
                   style={[
-                    styles.statIcon,
-                    { backgroundColor: isDark ? s.darkBg : s.lightBg },
+                    styles.emptyIcon,
+                    { backgroundColor: c.success + "1A" },
                   ]}
                 >
-                  <Feather name={s.icon} size={14} color={s.color} />
+                  <Feather name="check-circle" size={30} color={c.success} />
                 </View>
-                <Text style={[styles.statValue, { color: s.color }]}>
-                  {s.value}
+                <Text style={[styles.emptyTitle, { color: c.text }]}>
+                  All Clear!
                 </Text>
-                <Text style={[styles.statLabel, { color: muted }]}>
-                  {s.label}
+                <Text style={[styles.emptyDesc, { color: c.muted }]}>
+                  {activeTab === "ALL"
+                    ? "No visitors have exceeded their allowed time."
+                    : `No ${(TYPE_META[activeTab]?.label ?? activeTab).toLowerCase()} overstays right now.`}
                 </Text>
               </View>
-            ))}
+            ) : (
+              <View style={{ gap: 10 }}>
+                {sorted.map((visitor) => (
+                  <OverstayCard
+                    key={visitor.id}
+                    visitor={visitor}
+                    limits={limits}
+                    c={c}
+                    onDismiss={handleDismiss}
+                  />
+                ))}
+              </View>
+            )}
           </View>
-
-          {/* Overstay limits — tappable to edit */}
-          <TouchableOpacity
-            onPress={() => router.push("/admin/overstay-settings")}
-            style={[
-              styles.limitsCard,
-              { backgroundColor: cardBg, borderColor: borderCol },
-            ]}
-          >
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 8,
-                marginBottom: 10,
-              }}
-            >
-              <Feather name="sliders" size={14} color={tint} />
-              <Text style={[styles.limitsTitle, { color: textColor }]}>
-                Overstay Limits
-              </Text>
-              <View style={{ flex: 1 }} />
-              <View
-                style={[
-                  styles.editChip,
-                  { backgroundColor: isDark ? "#2C2C2E" : "#F1F5F9" },
-                ]}
-              >
-                <Feather name="edit-2" size={11} color={muted} />
-                <Text style={[styles.editChipText, { color: muted }]}>
-                  Edit Limits
-                </Text>
-              </View>
-            </View>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              {Object.entries(limits).map(([type, mins]) => {
-                const cfg = TYPE_CONFIG[type] || TYPE_CONFIG.OTHER;
-                return (
-                  <View
-                    key={type}
-                    style={[
-                      styles.limitChip,
-                      { backgroundColor: isDark ? cfg.darkBg : cfg.bg },
-                    ]}
-                  >
-                    <Feather name={cfg.icon} size={11} color={cfg.color} />
-                    <Text style={[styles.limitChipText, { color: cfg.color }]}>
-                      {cfg.label}: {formatDuration(mins)}
-                    </Text>
-                  </View>
-                );
-              })}
-            </View>
-          </TouchableOpacity>
-
-          {/* List */}
-          {sorted.length === 0 ? (
-            <View
-              style={[
-                styles.emptyCard,
-                { backgroundColor: cardBg, borderColor: borderCol },
-              ]}
-            >
-              <View
-                style={[
-                  styles.emptyIcon,
-                  { backgroundColor: isDark ? "#1A2A1A" : "#D1FAE5" },
-                ]}
-              >
-                <Feather name="check-circle" size={32} color="#10B981" />
-              </View>
-              <Text style={[styles.emptyTitle, { color: textColor }]}>
-                All Clear!
-              </Text>
-              <Text style={[styles.emptyDesc, { color: muted }]}>
-                {activeTab === "ALL"
-                  ? "No visitors have exceeded their allowed time."
-                  : `No ${activeTab.toLowerCase()} overstays right now.`}
-              </Text>
-            </View>
-          ) : (
-            <View style={{ gap: 10 }}>
-              {sorted.map((visitor) => (
-                <OverstayCard
-                  key={visitor.id}
-                  visitor={visitor}
-                  limits={limits}
-                  isDark={isDark}
-                  textColor={textColor}
-                  muted={muted}
-                  borderCol={borderCol}
-                  onDismiss={handleDismiss}
-                />
-              ))}
-            </View>
-          )}
         </ScrollView>
       )}
 
@@ -689,29 +709,20 @@ export default function AdminOverstayAlert() {
 }
 
 const styles = StyleSheet.create({
-  header: {
+  screen: { flex: 1 },
+  contentInner: {
+    width: "100%",
+    gap: 12,
+  },
+  headerActions: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingBottom: 14,
-    borderBottomWidth: 1,
+    gap: 8,
   },
-  headerLeft: { flexDirection: "row", alignItems: "center", gap: 12 },
-  backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  headerTitle: { fontSize: 20, fontWeight: "800", letterSpacing: -0.3 },
-  headerSub: { fontSize: 12, marginTop: 1 },
-  iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
+  headerIconBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
@@ -720,77 +731,127 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 50,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
     gap: 6,
   },
   tabBtnText: { fontSize: 13, fontWeight: "600" },
-  tabCount: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 10 },
-  tabCountText: { fontSize: 10, fontWeight: "700" },
+  tabCount: { paddingHorizontal: 7, paddingVertical: 1.5, borderRadius: 10 },
+  tabCountText: { fontSize: 10.5, fontWeight: "700" },
   summaryStrip: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    padding: 14,
+    padding: 13,
     borderRadius: 14,
     borderWidth: 1,
   },
   summaryText: { fontSize: 13, fontWeight: "600", flex: 1 },
   statCard: {
-    borderRadius: 14,
+    borderRadius: 16,
     borderWidth: 1,
     padding: 14,
-    gap: 4,
+    gap: 8,
+  },
+  statTopRow: {
+    flexDirection: "row",
     alignItems: "center",
+    justifyContent: "space-between",
   },
   statIcon: {
-    width: 32,
-    height: 32,
+    width: 34,
+    height: 34,
     borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 2,
   },
-  statValue: { fontSize: 20, fontWeight: "800", letterSpacing: -0.5 },
+  statValue: {
+    fontSize: 22,
+    fontWeight: "800",
+    letterSpacing: -0.5,
+  },
   statLabel: {
-    fontSize: 11,
-    fontWeight: "500",
-    textAlign: "center",
-    marginTop: 2,
+    fontSize: 12.5,
+    fontWeight: "600",
   },
-  limitsCard: { borderRadius: 14, borderWidth: 1, padding: 14 },
-  limitsTitle: { fontSize: 14, fontWeight: "600" },
+  limitsCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 14,
+    gap: 12,
+  },
+  limitsHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  limitsIconWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  limitsTitle: { fontSize: 14.5, fontWeight: "700" },
   editChip: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
     paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 20,
+    paddingVertical: 5,
+    borderRadius: 10,
+    borderWidth: 1,
   },
-  editChipText: { fontSize: 11, fontWeight: "600" },
+  editChipText: { fontSize: 11.5, fontWeight: "600" },
+  limitChipsWrap: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
   limitChip: {
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 20,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
   },
-  limitChipText: { fontSize: 11, fontWeight: "600" },
-  card: { borderRadius: 16, borderWidth: 1, padding: 14, gap: 10 },
+  limitChipText: { fontSize: 11.5, fontWeight: "500" },
+  card: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 14,
+    gap: 10,
+  },
   cardTop: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   typeIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 13,
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
-  visitorName: { fontSize: 15, fontWeight: "700" },
-  typeLine: { fontSize: 12, marginTop: 2 },
-  urgencyBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
-  urgencyText: { fontSize: 10, fontWeight: "700", textTransform: "uppercase" },
+  cardTitleCol: {
+    flex: 1,
+    minWidth: 0,
+  },
+  cardTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexWrap: "wrap",
+  },
+  visitorName: { fontSize: 15, fontWeight: "700", flexShrink: 1 },
+  typeLine: { fontSize: 12, marginTop: 2, lineHeight: 17 },
+  urgencyBadge: { paddingHorizontal: 8, paddingVertical: 2.5, borderRadius: 6 },
+  urgencyText: {
+    fontSize: 10,
+    fontWeight: "700",
+    textTransform: "uppercase",
+  },
   dismissBtn: {
     width: 30,
     height: 30,
@@ -807,24 +868,24 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 10,
   },
-  durationText: { fontSize: 12, fontWeight: "600", flex: 1 },
+  durationText: { fontSize: 12, fontWeight: "500", flex: 1 },
   metaRow: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   metaItem: { flexDirection: "row", alignItems: "center", gap: 4 },
   metaText: { fontSize: 12 },
   emptyCard: {
     borderRadius: 16,
     borderWidth: 1,
-    padding: 40,
+    padding: 36,
     alignItems: "center",
-    gap: 12,
+    gap: 10,
   },
   emptyIcon: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
     alignItems: "center",
     justifyContent: "center",
   },
-  emptyTitle: { fontSize: 18, fontWeight: "700" },
-  emptyDesc: { fontSize: 13, textAlign: "center", lineHeight: 20 },
+  emptyTitle: { fontSize: 17, fontWeight: "700" },
+  emptyDesc: { fontSize: 13, textAlign: "center", lineHeight: 19 },
 });

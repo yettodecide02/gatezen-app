@@ -10,6 +10,8 @@ import {
   Modal,
   ActivityIndicator,
   RefreshControl,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -155,12 +157,6 @@ export default function StaffManagement() {
       ).length,
       icon: "user-x",
       color: "#F59E0B",
-    },
-    {
-      label: "On Duty",
-      value: gatekeepers.filter((g) => g.onDuty).length,
-      icon: "clock",
-      color: "#3B82F6",
     },
   ];
 
@@ -369,7 +365,10 @@ export default function StaffManagement() {
 
       {/* Add Staff Modal */}
       <Modal visible={showModal} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.modalOverlay}
+        >
           <View
             style={[
               styles.modalSheet,
@@ -523,7 +522,7 @@ export default function StaffManagement() {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -541,7 +540,13 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
     borderBottomWidth: 1,
   },
-  headerLeft: { flexDirection: "row", alignItems: "center", gap: 12 },
+  headerLeft: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
   backBtn: {
     width: 36,
     height: 36,
@@ -569,7 +574,8 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   statCard: {
-    width: "48%",
+    flexGrow: 1,
+    flexBasis: "30%",
     borderRadius: 14,
     borderWidth: 1,
     padding: 14,
@@ -655,12 +661,15 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.5)",
     justifyContent: "flex-end",
+    alignItems: "center",
   },
   modalSheet: {
+    width: "100%",
+    maxWidth: 540,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingBottom: 32,
-    maxHeight: "85%",
+    maxHeight: "88%",
   },
   modalHeader: {
     flexDirection: "row",

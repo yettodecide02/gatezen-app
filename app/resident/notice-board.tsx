@@ -3,7 +3,9 @@ import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -243,7 +245,10 @@ function PostNoticeModal({
 
   return (
     <Modal visible={visible} transparent animationType="slide">
-      <View style={styles.modalOverlay}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        style={styles.modalOverlay}
+      >
         <View style={[styles.sheet, { backgroundColor: sheetBg }]}>
           <View style={styles.sheetHandle} />
           <View style={[styles.sheetHeader, { borderBottomColor: borderCol }]}>
@@ -465,7 +470,7 @@ function PostNoticeModal({
             </TouchableOpacity>
           </View>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -782,7 +787,13 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
     borderBottomWidth: 1,
   },
-  headerLeft: { flexDirection: "row", alignItems: "center", gap: 12 },
+  headerLeft: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
   backBtn: {
     width: 36,
     height: 36,
@@ -932,10 +943,14 @@ const styles = StyleSheet.create({
   // Modal — exactly matching announcements.tsx
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.55)",
+    backgroundColor: "rgba(2,6,23,0.58)",
     justifyContent: "flex-end",
+    alignItems: "center",
   },
   sheet: {
+    width: "100%",
+    maxWidth: 540,
+    maxHeight: "88%",
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingBottom: 24,
@@ -957,7 +972,13 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     borderBottomWidth: 1,
   },
-  sheetHeaderLeft: { flexDirection: "row", alignItems: "center", gap: 12 },
+  sheetHeaderLeft: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
   sheetIconWrap: {
     width: 36,
     height: 36,

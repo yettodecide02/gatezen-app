@@ -1,15 +1,17 @@
 ﻿// @ts-nocheck
 import React, { useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
+  FlatList,
+  Image,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
   ScrollView,
   Text,
-  View,
-  Pressable,
-  ActivityIndicator,
   TextInput,
-  Modal,
-  Image,
-  FlatList,
+  View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
@@ -363,7 +365,7 @@ export default function GatekeeperPackages() {
           contentContainerStyle={{
             padding: 16,
             gap: 10,
-            paddingBottom: insets.bottom + 24,
+            paddingBottom: Math.max(insets.bottom, 10) + 92,
           }}
         >
           {packages.length === 0 ? (
@@ -563,19 +565,24 @@ export default function GatekeeperPackages() {
         transparent
         onRequestClose={() => setShowCreate(false)}
       >
-        <View
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
           style={{
             flex: 1,
-            backgroundColor: "rgba(0,0,0,0.5)",
+            backgroundColor: "rgba(2,6,23,0.58)",
             justifyContent: "flex-end",
+            alignItems: "center",
           }}
         >
           <ScrollView
+            keyboardShouldPersistTaps="handled"
             style={{
+              width: "100%",
+              maxWidth: 520,
               backgroundColor: cardBg,
               borderTopLeftRadius: 24,
               borderTopRightRadius: 24,
-              maxHeight: "80%",
+              maxHeight: "85%",
               paddingHorizontal: 20,
               paddingTop: 20,
             }}
@@ -776,7 +783,7 @@ export default function GatekeeperPackages() {
               )}
             </Pressable>
           </ScrollView>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       <Modal
@@ -955,19 +962,24 @@ export default function GatekeeperPackages() {
         transparent
         onRequestClose={() => setShowEdit(false)}
       >
-        <View
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
           style={{
             flex: 1,
-            backgroundColor: "rgba(0,0,0,0.5)",
+            backgroundColor: "rgba(2,6,23,0.58)",
             justifyContent: "flex-end",
+            alignItems: "center",
           }}
         >
           <ScrollView
+            keyboardShouldPersistTaps="handled"
             style={{
+              width: "100%",
+              maxWidth: 520,
               backgroundColor: cardBg,
               borderTopLeftRadius: 24,
               borderTopRightRadius: 24,
-              maxHeight: "80%",
+              maxHeight: "85%",
               paddingHorizontal: 20,
               paddingTop: 20,
             }}
@@ -1161,17 +1173,17 @@ export default function GatekeeperPackages() {
               })}
             >
               {updating2 ? (
-                <ActivityIndicator color={isDark ? "#11181C" : "#fff"} size="small" />
+                <ActivityIndicator color="#fff" size="small" />
               ) : (
                 <Text
-                  style={{ fontSize: 15, fontWeight: "700", color: isDark ? "#11181C" : "#fff" }}
+                  style={{ fontSize: 15, fontWeight: "700", color: "#fff" }}
                 >
                   Save Changes
                 </Text>
               )}
             </Pressable>
           </ScrollView>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
       <Modal
         visible={showImageSource}

@@ -4,6 +4,7 @@ import {
   Image,
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -16,8 +17,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Toast from "@/components/Toast";
 import FormField from "@/components/FormField";
 import LoadingButton from "@/components/LoadingButton";
-import { useThemeColor } from "@/hooks/useThemeColor";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import { useThemeColors } from "@/hooks/useThemeColors";
+import { useResponsive } from "@/hooks/useResponsive";
 import { useToast } from "@/hooks/useToast";
 import { config } from "@/lib/config";
 
@@ -35,17 +36,21 @@ export default function ForgotPasswordScreen() {
 
   const insets = useSafeAreaInsets();
   const { toast, showError, showSuccess, hideToast } = useToast();
-  const theme = useColorScheme() ?? "light";
-  const bg = useThemeColor({}, "background") as string;
-  const textColor = useThemeColor({}, "text") as string;
-  const tint = useThemeColor({}, "tint") as string;
-  const iconColor = useThemeColor({}, "icon") as string;
-  const isDark = theme === "dark";
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.07)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
-  const fieldBg = isDark ? "#111111" : "#F8FAFC";
-  const btnTextColor = isDark ? "#11181C" : "#ffffff";
+  const {
+    bg,
+    cardBg,
+    fieldBg,
+    text,
+    muted,
+    tint,
+    tintText,
+    tintSoft,
+    iconColor,
+    borderCol,
+    btnTextColor,
+    cardShadow,
+  } = useThemeColors();
+  const { isCompact, authMaxWidth, horizontalPadding } = useResponsive();
 
   const STEPS = ["email", "otp", "reset"] as const;
   const stepIndex = STEPS.indexOf(stage);
@@ -155,184 +160,206 @@ export default function ForgotPasswordScreen() {
   const meta = STEP_META[stage];
 
   return (
-    <View
-      style={[styles.safeArea, { backgroundColor: bg, paddingTop: insets.top }]}
+    <KeyboardAvoidingView
+      style={[styles.safeArea, { backgroundColor: bg }]}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.select({ ios: "padding", android: undefined })}
+      <ScrollView
+        contentContainerStyle={[
+          styles.scroll,
+          {
+            paddingTop: Math.max(insets.top, 14) + 8,
+            paddingBottom: Math.max(insets.bottom, 14) + 12,
+            paddingHorizontal: horizontalPadding,
+          },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
-        <ScrollView
-          contentContainerStyle={styles.scroll}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
+        <View
+          style={[
+            styles.card,
+            cardShadow,
+            {
+              maxWidth: authMaxWidth,
+              backgroundColor: cardBg,
+              borderColor: borderCol,
+              padding: isCompact ? 18 : 26,
+            },
+          ]}
         >
-          <View
-            style={[
-              styles.card,
-              { backgroundColor: cardBg, borderColor: borderCol },
-            ]}
-          >
-            <View style={styles.brandRow}>
-              <Image
-                source={require("@/assets/images/icon.png")}
-                style={styles.logoBadge}
-                resizeMode="cover"
-              />
-              <View>
-                <Text style={[styles.brandName, { color: textColor }]}>
-                  CGate
-                </Text>
-                <Text style={[styles.brandSub, { color: muted }]}>
-                  Community Portal
-                </Text>
-              </View>
-            </View>
-
-            {/* Step dots */}
-            <View style={styles.stepRow}>
-              {STEPS.map((s, i) => (
-                <View
-                  key={s}
-                  style={[
-                    styles.stepDot,
-                    {
-                      backgroundColor:
-                        i <= stepIndex ? tint : isDark ? "#333" : "#E5E7EB",
-                      width: i === stepIndex ? 28 : 10,
-                    },
-                  ]}
-                />
-              ))}
-            </View>
-
-            <View style={[styles.iconCircle, { backgroundColor: tint + "18" }]}>
-              <Feather name={meta.icon} size={26} color={tint} />
-            </View>
-            <Text style={[styles.heading, { color: textColor }]}>
-              {meta.heading}
-            </Text>
-            <Text style={[styles.hint, { color: muted }]}>{meta.hint}</Text>
-
-            <View style={styles.form}>
-              {stage === "email" && (
-                <FormField
-                  label="Email address"
-                  icon="mail"
-                  required
-                  value={email}
-                  onChangeText={(v) => {
-                    setEmail(v);
-                    if (emailErr) setEmailErr("");
-                  }}
-                  error={emailErr}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  returnKeyType="done"
-                  onSubmitEditing={submit}
-                  placeholder="you@example.com"
-                  fieldBg={fieldBg}
-                  borderCol={borderCol}
-                  textColor={textColor}
-                  iconColor={iconColor}
-                  tint={tint}
-                />
-              )}
-              {stage === "otp" && (
-                <FormField
-                  label="Verification code"
-                  icon="hash"
-                  required
-                  value={otp}
-                  onChangeText={(v) => {
-                    setOtp(v);
-                    if (otpErr) setOtpErr("");
-                  }}
-                  error={otpErr}
-                  keyboardType="numeric"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  returnKeyType="done"
-                  onSubmitEditing={submit}
-                  placeholder="6-digit code"
-                  fieldBg={fieldBg}
-                  borderCol={borderCol}
-                  textColor={textColor}
-                  iconColor={iconColor}
-                  tint={tint}
-                />
-              )}
-              {stage === "reset" && (
-                <FormField
-                  label="New password"
-                  icon="lock"
-                  required
-                  value={newPassword}
-                  onChangeText={(v) => {
-                    setNewPassword(v);
-                    if (passwordErr) setPasswordErr("");
-                  }}
-                  error={passwordErr}
-                  secureTextEntry={!showPw}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  autoComplete="new-password"
-                  returnKeyType="done"
-                  onSubmitEditing={submit}
-                  placeholder="Min. 8 characters"
-                  rightIcon={showPw ? "eye-off" : "eye"}
-                  onRightIconPress={() => setShowPw((s) => !s)}
-                  fieldBg={fieldBg}
-                  borderCol={borderCol}
-                  textColor={textColor}
-                  iconColor={iconColor}
-                  tint={tint}
-                />
-              )}
-              <LoadingButton
-                label={meta.btnLabel}
-                loadingLabel={meta.btnLoadingLabel}
-                loading={loading}
-                bgColor={tint}
-                textColor={btnTextColor}
-                onPress={submit}
-                style={styles.submitBtn}
-              />
-              {stage !== "email" && (
-                <LoadingButton
-                  label="← Back"
-                  bgColor={tint}
-                  variant="ghost"
-                  size="sm"
-                  fullWidth={false}
-                  onPress={() => setStage(stage === "reset" ? "otp" : "email")}
-                  style={styles.backBtn}
-                />
-              )}
-            </View>
-
-            <View style={styles.foot}>
-              <Text style={[styles.footText, { color: muted }]}>
-                Remember your password?{" "}
-                <Text
-                  style={[styles.link, { color: tint }]}
-                  onPress={() => router.replace("/auth/login")}
-                >
-                  Sign in
-                </Text>
+          <View style={styles.brandRow}>
+            <Pressable
+              onPress={() =>
+                router.canGoBack()
+                  ? router.back()
+                  : router.replace("/auth/login")
+              }
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Go back to sign in"
+              style={({ pressed }) => ({
+                padding: 6,
+                borderRadius: 10,
+                opacity: pressed ? 0.6 : 1,
+              })}
+            >
+              <Feather name="arrow-left" size={20} color={text} />
+            </Pressable>
+            <Image
+              source={require("@/assets/images/icon.png")}
+              style={styles.logoBadge}
+              resizeMode="cover"
+            />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={[styles.brandName, { color: text }]} numberOfLines={1}>
+                CGate
+              </Text>
+              <Text style={[styles.brandSub, { color: muted }]} numberOfLines={1}>
+                Community Portal
               </Text>
             </View>
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+
+          <View style={styles.stepRow}>
+            {STEPS.map((s, i) => (
+              <View
+                key={s}
+                style={[
+                  styles.stepDot,
+                  {
+                    backgroundColor: i <= stepIndex ? tint : borderCol,
+                    width: i === stepIndex ? 28 : 10,
+                  },
+                ]}
+              />
+            ))}
+          </View>
+
+          <View style={[styles.iconCircle, { backgroundColor: tintSoft }]}>
+            <Feather name={meta.icon} size={24} color={tintText} />
+          </View>
+          <Text style={[styles.heading, { color: text }]}>{meta.heading}</Text>
+          <Text style={[styles.hint, { color: muted }]}>{meta.hint}</Text>
+
+          {stage === "email" && (
+            <FormField
+              label="Email address"
+              icon="mail"
+              required
+              value={email}
+              onChangeText={(v) => {
+                setEmail(v);
+                if (emailErr) setEmailErr("");
+              }}
+              error={emailErr}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="done"
+              onSubmitEditing={submit}
+              placeholder="you@example.com"
+              fieldBg={fieldBg}
+              borderCol={borderCol}
+              textColor={text}
+              iconColor={iconColor}
+              tint={tint}
+            />
+          )}
+          {stage === "otp" && (
+            <FormField
+              label="Verification code"
+              icon="hash"
+              required
+              value={otp}
+              onChangeText={(v) => {
+                setOtp(v);
+                if (otpErr) setOtpErr("");
+              }}
+              error={otpErr}
+              keyboardType="numeric"
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="done"
+              onSubmitEditing={submit}
+              placeholder="6-digit code"
+              fieldBg={fieldBg}
+              borderCol={borderCol}
+              textColor={text}
+              iconColor={iconColor}
+              tint={tint}
+            />
+          )}
+          {stage === "reset" && (
+            <FormField
+              label="New password"
+              icon="lock"
+              required
+              value={newPassword}
+              onChangeText={(v) => {
+                setNewPassword(v);
+                if (passwordErr) setPasswordErr("");
+              }}
+              error={passwordErr}
+              secureTextEntry={!showPw}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="new-password"
+              returnKeyType="done"
+              onSubmitEditing={submit}
+              placeholder="Min. 8 characters"
+              rightIcon={showPw ? "eye-off" : "eye"}
+              onRightIconPress={() => setShowPw((s) => !s)}
+              fieldBg={fieldBg}
+              borderCol={borderCol}
+              textColor={text}
+              iconColor={iconColor}
+              tint={tint}
+            />
+          )}
+
+          <LoadingButton
+            label={meta.btnLabel}
+            loadingLabel={meta.btnLoadingLabel}
+            loading={loading}
+            bgColor={tint}
+            textColor={btnTextColor}
+            onPress={submit}
+            style={styles.submitBtn}
+          />
+          {stage !== "email" && (
+            <LoadingButton
+              label="← Back"
+              bgColor={tintText}
+              variant="ghost"
+              size="sm"
+              fullWidth={false}
+              onPress={() => setStage(stage === "reset" ? "otp" : "email")}
+              style={styles.backBtn}
+            />
+          )}
+
+          <View style={[styles.foot, { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4 }]}>
+            <Text style={[styles.footText, { color: muted }]}>
+              Remember your password?
+            </Text>
+            <Pressable
+              onPress={() => router.replace("/auth/login")}
+              hitSlop={8}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.link, { color: tintText }]}>Sign in</Text>
+            </Pressable>
+          </View>
+        </View>
+      </ScrollView>
       <Toast
         visible={toast.visible}
         message={toast.message}
         type={toast.type}
         onHide={hideToast}
       />
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -342,59 +369,41 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     alignItems: "center",
     justifyContent: "center",
-    padding: 20,
   },
   card: {
     width: "100%",
-    maxWidth: 440,
-    borderRadius: 24,
+    borderRadius: 22,
     borderWidth: 1,
-    padding: 28,
   },
   brandRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    marginBottom: 24,
+    marginBottom: 18,
   },
-  logoBadge: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  logoText: { fontWeight: "800", fontSize: 18 },
-  brandName: { fontSize: 20, fontWeight: "700", letterSpacing: -0.3 },
-  brandSub: { fontSize: 12, marginTop: 2 },
-  stepRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginBottom: 24,
-  },
+  logoBadge: { width: 44, height: 44, borderRadius: 13, flexShrink: 0 },
+  brandName: { fontSize: 19, fontWeight: "800", letterSpacing: -0.3 },
+  brandSub: { fontSize: 12, marginTop: 1 },
+  stepRow: { flexDirection: "row", gap: 6, marginBottom: 16 },
   stepDot: { height: 6, borderRadius: 3 },
   iconCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    justifyContent: "center",
+    width: 52,
+    height: 52,
+    borderRadius: 16,
     alignItems: "center",
+    justifyContent: "center",
     marginBottom: 14,
-    alignSelf: "flex-start",
   },
-  heading: { fontSize: 22, fontWeight: "800", letterSpacing: -0.5 },
-  hint: {
-    fontSize: 14,
-    lineHeight: 20,
-    marginTop: 6,
-    marginBottom: 22,
-    opacity: 0.85,
+  heading: {
+    fontSize: 21,
+    fontWeight: "800",
+    letterSpacing: -0.4,
+    marginBottom: 6,
   },
-  form: {},
-  submitBtn: { marginTop: 4, marginBottom: 10 },
-  backBtn: { alignSelf: "center", marginBottom: 4 },
-  foot: { marginTop: 16, alignItems: "center" },
+  hint: { fontSize: 13.5, lineHeight: 20, marginBottom: 20 },
+  submitBtn: { marginTop: 4 },
+  backBtn: { marginTop: 8, alignSelf: "center" },
+  foot: { marginTop: 18, alignItems: "center" },
   footText: { fontSize: 14 },
-  link: { fontWeight: "600", textDecorationLine: "underline" },
+  link: { fontWeight: "600" },
 });

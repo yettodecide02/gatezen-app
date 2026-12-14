@@ -11,8 +11,7 @@ import {
   View,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { useThemeColors } from "@/hooks/useThemeColors";
 
 interface ConfirmModalProps {
   visible: boolean;
@@ -33,17 +32,14 @@ export default function ConfirmModal({
   message,
   confirmLabel = "Confirm",
   cancelLabel = "Cancel",
-  confirmColor = "#ef4444",
+  confirmColor = "#EF4444",
   icon = "alert-triangle",
   loading = false,
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
-  const scheme = useColorScheme();
-  const text = useThemeColor({}, "text");
-  const cardBg = scheme === "dark" ? "#1f1f1f" : "#ffffff";
-  const borderCol =
-    scheme === "dark" ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.08)";
+  const { cardBg, fieldBg, text, muted, borderCol, elevatedShadow } =
+    useThemeColors();
 
   return (
     <Modal
@@ -56,29 +52,35 @@ export default function ConfirmModal({
         <View
           style={[
             styles.card,
+            elevatedShadow,
             { backgroundColor: cardBg, borderColor: borderCol },
           ]}
         >
           <View
             style={[
               styles.iconCircle,
-              { backgroundColor: `${confirmColor}1a` },
+              { backgroundColor: `${confirmColor}18` },
             ]}
           >
             <Feather name={icon} size={28} color={confirmColor} />
           </View>
-          <Text style={[styles.title, { color: text as string }]}>{title}</Text>
-          <Text style={[styles.message, { color: text as string }]}>
-            {message}
-          </Text>
+          <Text style={[styles.title, { color: text }]}>{title}</Text>
+          <Text style={[styles.message, { color: muted }]}>{message}</Text>
           <View style={styles.actions}>
             <TouchableOpacity
-              style={[styles.btn, styles.cancelBtn, { borderColor: borderCol }]}
+              style={[
+                styles.btn,
+                styles.cancelBtn,
+                { borderColor: borderCol, backgroundColor: fieldBg },
+              ]}
               onPress={onCancel}
               disabled={loading}
               activeOpacity={0.75}
             >
-              <Text style={[styles.btnText, { color: text as string }]}>
+              <Text
+                style={[styles.btnText, { color: text }]}
+                numberOfLines={1}
+              >
                 {cancelLabel}
               </Text>
             </TouchableOpacity>
@@ -94,7 +96,10 @@ export default function ConfirmModal({
               {loading ? (
                 <ActivityIndicator size="small" color="#fff" />
               ) : (
-                <Text style={[styles.btnText, { color: "#fff" }]}>
+                <Text
+                  style={[styles.btnText, { color: "#fff" }]}
+                  numberOfLines={1}
+                >
                   {confirmLabel}
                 </Text>
               )}
@@ -109,15 +114,15 @@ export default function ConfirmModal({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.55)",
+    backgroundColor: "rgba(2, 6, 23, 0.62)",
     justifyContent: "center",
     alignItems: "center",
     padding: 24,
   },
   card: {
     width: "100%",
-    maxWidth: 380,
-    borderRadius: 20,
+    maxWidth: 390,
+    borderRadius: 24,
     borderWidth: 1,
     padding: 24,
     alignItems: "center",
@@ -125,33 +130,35 @@ const styles = StyleSheet.create({
   iconCircle: {
     width: 64,
     height: 64,
-    borderRadius: 32,
+    borderRadius: 22,
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 16,
   },
   title: {
     fontSize: 18,
-    fontWeight: "700",
+    fontWeight: "800",
     textAlign: "center",
     marginBottom: 8,
+    letterSpacing: -0.2,
   },
   message: {
     fontSize: 14,
     lineHeight: 20,
     textAlign: "center",
     marginBottom: 24,
-    opacity: 0.65,
   },
-  actions: { flexDirection: "row", gap: 12, width: "100%" },
+  actions: { flexDirection: "row", gap: 10, width: "100%" },
   btn: {
     flex: 1,
+    minWidth: 0,
     paddingVertical: 13,
-    borderRadius: 11,
+    paddingHorizontal: 12,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
-    minHeight: 46,
+    minHeight: 48,
   },
-  cancelBtn: { borderWidth: 1.5 },
-  btnText: { fontWeight: "700", fontSize: 15 },
+  cancelBtn: { borderWidth: 1 },
+  btnText: { fontWeight: "700", fontSize: 14 },
 });

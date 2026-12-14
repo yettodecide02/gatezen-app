@@ -709,7 +709,13 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
     borderBottomWidth: 1,
   },
-  headerLeft: { flexDirection: "row", alignItems: "center", gap: 12 },
+  headerLeft: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
   backBtn: {
     width: 36,
     height: 36,
@@ -729,7 +735,8 @@ const styles = StyleSheet.create({
   },
   statsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   statCard: {
-    width: "48%",
+    flexGrow: 1,
+    flexBasis: "45%",
     borderRadius: 14,
     borderWidth: 1,
     padding: 14,

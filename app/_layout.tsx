@@ -93,13 +93,18 @@ configureNotificationHandler();
 // available, so Android never silently discards notifications due to a missing channel.
 createNotificationChannel().catch(() => {});
 
+import { Colors } from "@/constants/Colors";
+
 // Theme objects defined outside the component — no re-creation on every render
 const LightNavTheme = {
   ...DefaultTheme,
   colors: {
     ...DefaultTheme.colors,
-    background: "#ffffff",
-    card: "#ffffff",
+    primary: Colors.light.tint,
+    background: Colors.light.background,
+    card: Colors.light.surface,
+    text: Colors.light.text,
+    border: Colors.light.border,
   },
 } as const;
 
@@ -107,10 +112,11 @@ const DarkNavTheme = {
   ...DarkTheme,
   colors: {
     ...DarkTheme.colors,
-    background: "#000000",
-    card: "#000000",
-    border: "#111111",
-    text: "#ffffff",
+    primary: Colors.dark.tint,
+    background: Colors.dark.background,
+    card: Colors.dark.surface,
+    border: Colors.dark.border,
+    text: Colors.dark.text,
   },
 } as const;
 
@@ -310,7 +316,10 @@ export default function RootLayout() {
           <View
             style={{
               flex: 1,
-              backgroundColor: colorScheme === "dark" ? "#000" : "#fff",
+              backgroundColor:
+                colorScheme === "dark"
+                  ? Colors.dark.background
+                  : Colors.light.background,
             }}
           >
             <ThemeProvider
@@ -324,8 +333,8 @@ export default function RootLayout() {
                     Platform.OS === "ios" ? "slide_from_right" : "fade",
                   contentStyle: {
                     backgroundColor: (colorScheme === "dark"
-                      ? "#000"
-                      : "#fff") as any,
+                      ? Colors.dark.background
+                      : Colors.light.background) as any,
                   },
                 }}
               >

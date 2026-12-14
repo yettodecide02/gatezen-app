@@ -1,12 +1,10 @@
 /**
  * Skeleton loading placeholders that pulse with a shimmer effect.
- * Usage: <SkeletonCard />, <SkeletonListItem />, <Skeleton width={120} height={14} />
  */
 import React, { useEffect, useRef } from "react";
 import { Animated, StyleSheet, View } from "react-native";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import { useThemeColors } from "@/hooks/useThemeColors";
 
-/* ---------- Base shimmer rect ---------- */
 interface SkeletonProps {
   width?: number | `${number}%` | "100%";
   height?: number;
@@ -20,21 +18,21 @@ export function Skeleton({
   borderRadius = 8,
   style,
 }: SkeletonProps) {
-  const shimmer = useRef(new Animated.Value(0)).current;
-  const scheme = useColorScheme();
-  const shine = scheme === "dark" ? "#3f3f3f" : "#f3f4f6";
+  const shimmer = useRef(new Animated.Value(0.45)).current;
+  const { isDark } = useThemeColors();
+  const shine = isDark ? "#1E293B" : "#E2E8F0";
 
   useEffect(() => {
     const anim = Animated.loop(
       Animated.sequence([
         Animated.timing(shimmer, {
-          toValue: 0.4,
-          duration: 750,
+          toValue: 1,
+          duration: 700,
           useNativeDriver: true,
         }),
         Animated.timing(shimmer, {
-          toValue: 1,
-          duration: 750,
+          toValue: 0.45,
+          duration: 700,
           useNativeDriver: true,
         }),
       ]),
@@ -46,21 +44,27 @@ export function Skeleton({
   return (
     <Animated.View
       style={[
-        { width: width as any, height, borderRadius, backgroundColor: shine, opacity: shimmer },
+        {
+          width: width as any,
+          height,
+          borderRadius,
+          backgroundColor: shine,
+          opacity: shimmer,
+        },
         style,
       ]}
     />
   );
 }
 
-/* ---------- Composites ---------- */
 export function SkeletonCard() {
-  const scheme = useColorScheme();
-  const cardBg = scheme === "dark" ? "#1f1f1f" : "#ffffff";
+  const { cardBg, borderCol } = useThemeColors();
   return (
-    <View style={[s.card, { backgroundColor: cardBg }]}>
+    <View
+      style={[s.card, { backgroundColor: cardBg, borderColor: borderCol }]}
+    >
       <View style={s.row}>
-        <Skeleton width={44} height={44} borderRadius={10} />
+        <Skeleton width={44} height={44} borderRadius={12} />
         <View style={{ flex: 1, gap: 7, marginLeft: 12 }}>
           <Skeleton height={14} width="55%" />
           <Skeleton height={11} width="35%" />
@@ -73,10 +77,11 @@ export function SkeletonCard() {
 }
 
 export function SkeletonListItem() {
-  const scheme = useColorScheme();
-  const cardBg = scheme === "dark" ? "#1f1f1f" : "#ffffff";
+  const { cardBg, borderCol } = useThemeColors();
   return (
-    <View style={[s.listItem, { backgroundColor: cardBg }]}>
+    <View
+      style={[s.listItem, { backgroundColor: cardBg, borderColor: borderCol }]}
+    >
       <Skeleton width={44} height={44} borderRadius={22} />
       <View style={{ flex: 1, gap: 6, marginLeft: 12 }}>
         <Skeleton height={14} width="50%" />
@@ -87,27 +92,40 @@ export function SkeletonListItem() {
   );
 }
 
-export function SkeletonStatCard() {
-  const scheme = useColorScheme();
-  const cardBg = scheme === "dark" ? "#1f1f1f" : "#ffffff";
+export function SkeletonStatCard({ style }: { style?: object }) {
+  const { cardBg, borderCol } = useThemeColors();
   return (
-    <View style={[s.statCard, { backgroundColor: cardBg }]}>
-      <Skeleton width={40} height={40} borderRadius={10} />
-      <Skeleton height={28} width="50%" style={{ marginTop: 14 }} />
-      <Skeleton height={11} width="65%" style={{ marginTop: 8 }} />
+    <View
+      style={[
+        s.statCard,
+        { backgroundColor: cardBg, borderColor: borderCol },
+        style,
+      ]}
+    >
+      <View style={s.statTop}>
+        <Skeleton width={38} height={38} borderRadius={12} />
+        <Skeleton height={24} width={42} borderRadius={8} />
+      </View>
+      <Skeleton height={12} width="70%" style={{ marginTop: 12 }} />
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  card: { padding: 16, borderRadius: 14, marginBottom: 12 },
+  card: { padding: 16, borderRadius: 16, borderWidth: 1, marginBottom: 12 },
   row: { flexDirection: "row", alignItems: "center" },
   listItem: {
     flexDirection: "row",
     alignItems: "center",
     padding: 14,
-    borderRadius: 12,
+    borderRadius: 14,
+    borderWidth: 1,
     marginBottom: 10,
   },
-  statCard: { padding: 16, borderRadius: 14, flex: 1 },
+  statCard: { padding: 15, borderRadius: 18, borderWidth: 1 },
+  statTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
 });

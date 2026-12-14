@@ -218,14 +218,14 @@ export default function EmergencySOS() {
         )}
 
         {/* SOS Button */}
-        <View style={{ alignItems: "center", gap: 16 }}>
+        <View style={{ alignItems: "center", gap: 16, paddingHorizontal: 16 }}>
           <Pressable
             onPress={isActive ? cancelSOS : sendSOS}
             disabled={isSending}
             style={({ pressed }) => ({
-              width: 180,
-              height: 180,
-              borderRadius: 90,
+              width: 172,
+              height: 172,
+              borderRadius: 86,
               backgroundColor: isActive
                 ? "#EF4444"
                 : isSending

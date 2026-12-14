@@ -194,7 +194,11 @@ export default function GatekeeperIntercom() {
               tintColor={tint}
             />
           }
-          contentContainerStyle={{ padding: 16, gap: 8 }}
+          contentContainerStyle={{
+            padding: 16,
+            gap: 8,
+            paddingBottom: Math.max(insets.bottom, 10) + 92,
+          }}
         >
           {filtered.length === 0 ? (
             <View
@@ -259,7 +263,7 @@ export default function GatekeeperIntercom() {
                   </View>
 
                   {/* Info */}
-                  <View style={{ flex: 1 }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
                     <Text
                       style={{ fontSize: 14, fontWeight: "600", color: text }}
                       numberOfLines={1}

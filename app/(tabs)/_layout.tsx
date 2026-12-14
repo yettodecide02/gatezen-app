@@ -2,20 +2,18 @@
 import { useEffect } from "react";
 import { Tabs } from "expo-router/tabs";
 import { Feather } from "@expo/vector-icons";
-import { Platform } from "react-native";
+import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useThemeColor } from "@/hooks/useThemeColor";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import { useThemeColors } from "@/hooks/useThemeColors";
+import { useResponsive } from "@/hooks/useResponsive";
 import { useAppContext } from "@/contexts/AppContext";
 import { router } from "expo-router";
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
-  const colorScheme = useColorScheme();
-  const tint = useThemeColor({}, "tint");
-  const text = useThemeColor({}, "text");
-  const bg = useThemeColor({}, "background");
-  const isDark = colorScheme === "dark";
+  const { bg, tabBarBg, tintText, muted, borderStrong, isDark } =
+    useThemeColors();
+  const { isCompact, isTablet, width } = useResponsive();
   const { user, enabledFeatures } = useAppContext();
 
   useEffect(() => {
@@ -27,80 +25,83 @@ export default function TabsLayout() {
     }
   }, [user?.role]);
 
-  const bottomInset = Math.max(insets.bottom ?? 0, 8);
-  const side = 16;
-  const barHeight = Platform.OS === "ios" ? 80 : 70;
-  const radius = Platform.OS === "ios" ? 25 : 20;
-  const barBottom = Platform.OS === "ios" ? bottomInset + 16 : bottomInset + 12;
+  const bottomInset = Math.max(insets.bottom ?? 0, 10);
+  const barHeight = 64;
+  const barBottom = bottomInset + 8;
+  const sideInset = isTablet ? Math.max((width - 480) / 2, 24) : isCompact ? 14 : 20;
 
   return (
     <Tabs
       initialRouteName="home"
       detachInactiveScreens={false}
       screenOptions={{
-        headerShown: true,
-        headerStyle: { backgroundColor: bg as any },
-        headerTintColor: tint as any,
-        tabBarActiveTintColor: tint as any,
-        tabBarInactiveTintColor: text as any,
+        headerShown: false,
+        tabBarActiveTintColor: tintText as any,
+        tabBarInactiveTintColor: muted as any,
         tabBarHideOnKeyboard: true,
+        sceneStyle: {
+          backgroundColor: bg as any,
+        },
         tabBarStyle: {
           position: "absolute",
-          left: side,
-          right: side,
+          left: sideInset,
+          right: sideInset,
           bottom: barBottom,
-          backgroundColor: isDark
-            ? "rgba(31, 31, 31, 0.95)"
-            : "rgba(255, 255, 255, 0.95)",
-          borderRadius: radius,
+          backgroundColor: tabBarBg,
+          borderRadius: 24,
           height: barHeight,
-          paddingVertical: Platform.OS === "ios" ? 12 : 10,
-          paddingHorizontal: 16,
-          marginHorizontal: 20,
+          paddingTop: 6,
+          paddingBottom: 6,
+          paddingHorizontal: 10,
           borderWidth: 1,
-          borderColor: isDark
-            ? "rgba(255, 255, 255, 0.1)"
-            : "rgba(0, 0, 0, 0.1)",
-          elevation: Platform.OS === "android" ? 16 : 0,
-          shadowColor: isDark ? "#000" : "#000",
-          shadowOpacity: Platform.OS === "ios" ? (isDark ? 0.3 : 0.1) : 0,
-          shadowRadius: Platform.OS === "ios" ? 20 : 0,
+          borderTopWidth: 1,
+          borderColor: borderStrong,
+          overflow: "hidden",
+          elevation: Platform.OS === "android" ? 12 : 0,
+          shadowColor: isDark ? "#000000" : "#0F172A",
+          shadowOpacity: Platform.OS === "ios" ? (isDark ? 0.35 : 0.12) : 0,
+          shadowRadius: Platform.OS === "ios" ? 18 : 0,
           shadowOffset: { width: 0, height: 8 },
         },
         tabBarItemStyle: {
-          paddingTop: Platform.OS === "ios" ? 8 : 6,
-          paddingBottom: Platform.OS === "ios" ? 4 : 2,
-          height: "100%",
+          minWidth: 0,
+          borderRadius: 16,
+          paddingVertical: 4,
+        },
+        tabBarIconStyle: {
+          width: 48,
+          height: 28,
         },
         tabBarLabelStyle: {
-          marginBottom: Platform.OS === "ios" ? 4 : 2,
-          fontSize: Platform.OS === "ios" ? 12 : 11,
-          fontWeight: "500",
+          fontSize: isCompact ? 10.5 : 11.5,
+          fontWeight: "600",
           marginTop: 2,
         },
-      }}
-      sceneContainerStyle={{
-        backgroundColor: bg as any,
-        paddingBottom: barBottom + barHeight + 8,
+        tabBarAllowFontScaling: false,
       }}
     >
       <Tabs.Screen
         name="mypackages"
         options={{
-          title: "My Packages",
-          tabBarLabel: "My Packages",
-          headerTitle: "",
-          headerShown: false,
+          title: "Packages",
+          tabBarLabel: "Packages",
           ...(enabledFeatures.length > 0 &&
           !enabledFeatures.includes("DELIVERY_MANAGEMENT")
             ? { tabBarButton: () => null, tabBarItemStyle: { display: "none" } }
             : {}),
-          tabBarIcon: ({ color, size }) => (
-            <Feather
-              name="package"
-              color={color as any}
-              size={Platform.OS === "ios" ? 22 : 20}
-            />
+          tabBarIcon: ({ color, focused }) => (
+            <View
+              style={{
+                width: 44,
+                height: 28,
+                borderRadius: 12,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: focused ? tintText + "1A" : "transparent",
+              }}
+            >
+              <Feather name="package" color={color as any} size={19} />
+            </View>
           ),
         }}
       />
@@ -109,14 +110,19 @@ export default function TabsLayout() {
         options={{
           title: "Home",
           tabBarLabel: "Home",
-          headerTitle: "",
-          headerShown: false,
-          tabBarIcon: ({ color, size }) => (
-            <Feather
-              name="home"
-              color={color as any}
-              size={Platform.OS === "ios" ? 22 : 20}
-            />
+          tabBarIcon: ({ color, focused }) => (
+            <View
+              style={{
+                width: 44,
+                height: 28,
+                borderRadius: 12,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: focused ? tintText + "1A" : "transparent",
+              }}
+            >
+              <Feather name="home" color={color as any} size={19} />
+            </View>
           ),
         }}
       />
@@ -124,14 +130,20 @@ export default function TabsLayout() {
         name="profile"
         options={{
           title: "Profile",
-          headerShown: false,
           tabBarLabel: "Profile",
-          tabBarIcon: ({ color, size }) => (
-            <Feather
-              name="user"
-              color={color as any}
-              size={Platform.OS === "ios" ? 22 : 20}
-            />
+          tabBarIcon: ({ color, focused }) => (
+            <View
+              style={{
+                width: 44,
+                height: 28,
+                borderRadius: 12,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: focused ? tintText + "1A" : "transparent",
+              }}
+            >
+              <Feather name="user" color={color as any} size={19} />
+            </View>
           ),
         }}
       />

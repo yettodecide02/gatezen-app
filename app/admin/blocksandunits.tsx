@@ -10,6 +10,8 @@ import {
   Modal,
   ActivityIndicator,
   RefreshControl,
+  KeyboardAvoidingView,
+  Platform,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
@@ -502,7 +504,10 @@ export default function BlocksAndUnits() {
 
       {/* Block Modal */}
       <Modal visible={showBlockModal} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.modalOverlay}
+        >
           <View style={[styles.modalSheet, { backgroundColor: cardBg }]}>
             <View
               style={[styles.modalHeader, { borderBottomColor: borderCol }]}
@@ -629,12 +634,15 @@ export default function BlocksAndUnits() {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Unit Modal */}
       <Modal visible={showUnitModal} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.modalOverlay}
+        >
           <View style={[styles.modalSheet, { backgroundColor: cardBg }]}>
             <View
               style={[styles.modalHeader, { borderBottomColor: borderCol }]}
@@ -798,7 +806,7 @@ export default function BlocksAndUnits() {
               </TouchableOpacity>
             </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
     </View>
   );
@@ -816,7 +824,13 @@ const styles = StyleSheet.create({
     paddingBottom: 16,
     borderBottomWidth: 1,
   },
-  headerLeft: { flexDirection: "row", alignItems: "center", gap: 12 },
+  headerLeft: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
   backBtn: {
     width: 36,
     height: 36,
@@ -844,7 +858,8 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   statCard: {
-    width: "48%",
+    flexGrow: 1,
+    flexBasis: "45%",
     borderRadius: 14,
     borderWidth: 1,
     padding: 14,
@@ -925,8 +940,12 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.5)",
     justifyContent: "flex-end",
+    alignItems: "center",
   },
   modalSheet: {
+    width: "100%",
+    maxWidth: 540,
+    maxHeight: "88%",
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingBottom: 32,

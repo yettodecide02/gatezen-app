@@ -1,5 +1,5 @@
 ﻿// @ts-nocheck
-import React, { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   ScrollView,
   Text,
@@ -10,7 +10,6 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
-import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { useResponsive } from "@/hooks/useResponsive";
@@ -39,15 +38,12 @@ const STATUS_MAP = {
 
 export default function Payments() {
   const {
-    theme,
-    isDark,
     bg,
     cardBg,
     text,
     muted,
     tint,
     tintText,
-    tintSoft,
     borderCol,
     btnTextColor,
     cardShadow,
@@ -56,7 +52,7 @@ export default function Payments() {
   const insets = useSafeAreaInsets();
 
   const [autopay, setAutopay] = useState(false);
-  const { toast, showInfo, showError, hideToast } = useToast();
+  const { toast, showInfo, hideToast } = useToast();
   const { user, token } = useAppContext();
 
   const { data: rawItems = [], isLoading: loading } = useQuery({

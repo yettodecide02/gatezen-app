@@ -20,8 +20,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Toast from "@/components/Toast";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { useToast } from "@/hooks/useToast";
 import { useAppContext } from "@/contexts/AppContext";
 import { queryKeys } from "@/lib/queryKeys";
@@ -44,46 +43,72 @@ function getOverstayCount(visitors, limits = DEFAULT_OVERSTAY_LIMITS) {
   }).length;
 }
 
-function getVisitorTypeConfig(type) {
+function getVisitorTypeConfig(type, colors) {
   switch (type) {
     case "DELIVERY":
-      return { bg: "#DBEAFE", text: "#1E40AF", icon: "truck" };
+      return {
+        bg: colors.info + "1F",
+        text: colors.isDark ? colors.info : "#1E40AF",
+        icon: "truck",
+      };
     case "GUEST":
-      return { bg: "#D1FAE5", text: "#065F46", icon: "user" };
+      return {
+        bg: colors.success + "1F",
+        text: colors.isDark ? colors.success : "#065F46",
+        icon: "user",
+      };
     case "CAB_AUTO":
-      return { bg: "#FEF3C7", text: "#92400E", icon: "navigation" };
+      return {
+        bg: colors.warning + "1F",
+        text: colors.isDark ? colors.warning : "#92400E",
+        icon: "navigation",
+      };
     default:
-      return { bg: "#F3F4F6", text: "#374151", icon: "user" };
+      return { bg: colors.muted + "1F", text: colors.muted, icon: "user" };
   }
 }
 
-function getStatusConfig(checkIn, checkOut) {
+function getStatusConfig(checkIn, checkOut, colors) {
   if (!checkIn)
-    return { bg: "#F3F4F6", text: "#374151", label: "Pending", icon: "clock" };
+    return {
+      bg: colors.muted + "1F",
+      text: colors.muted,
+      label: "Pending",
+      icon: "clock",
+    };
   if (checkIn && !checkOut)
     return {
-      bg: "#D1FAE5",
-      text: "#065F46",
+      bg: colors.success + "1F",
+      text: colors.isDark ? colors.success : "#065F46",
       label: "Checked In",
       icon: "log-in",
     };
   return {
-    bg: "#F3F4F6",
-    text: "#374151",
+    bg: colors.muted + "1F",
+    text: colors.muted,
     label: "Checked Out",
     icon: "log-out",
   };
 }
 
 export default function VisitorLog() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const textColor = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
+  const colors = useThemeColors();
+  const {
+    isDark,
+    bg,
+    cardBg,
+    fieldBg: inputBg,
+    text: textColor,
+    muted,
+    tint,
+    tintSoft,
+    borderCol,
+    borderStrong: inputBorder,
+    btnTextColor,
+    success,
+    warning,
+    danger,
+  } = colors;
   const insets = useSafeAreaInsets();
 
   const [searchTerm, setSearchTerm] = useState("");
@@ -97,7 +122,7 @@ export default function VisitorLog() {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [datePickerMode, setDatePickerMode] = useState("from");
 
-  const { toast, showError, hideToast } = useToast();
+  const { toast, hideToast } = useToast();
   const { user, token } = useAppContext();
 
   const {
@@ -205,9 +230,6 @@ export default function VisitorLog() {
   }, []);
   const overstayCount = getOverstayCount(visitors, overstayLimits);
 
-  const inputBg = isDark ? "#252525" : "#F8FAFC";
-  const inputBorder = isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.1)";
-
   if (loading) {
     return (
       <View
@@ -264,22 +286,21 @@ export default function VisitorLog() {
           style={[
             styles.overstayBtn,
             {
-              backgroundColor:
-                overstayCount > 0 ? "#EF4444" : isDark ? "#2C2C2E" : "#F1F5F9",
-              borderColor: overstayCount > 0 ? "#EF4444" : borderCol,
+              backgroundColor: overstayCount > 0 ? danger : inputBg,
+              borderColor: overstayCount > 0 ? danger : borderCol,
             },
           ]}
         >
           <Feather
             name="alert-triangle"
             size={15}
-            color={overstayCount > 0 ? "#FFFFFF" : muted}
+            color={overstayCount > 0 ? btnTextColor : muted}
           />
           <Text
             style={[
               styles.overstayBtnText,
               {
-                color: overstayCount > 0 ? "#FFFFFF" : muted,
+                color: overstayCount > 0 ? btnTextColor : muted,
               },
             ]}
           >
@@ -308,22 +329,22 @@ export default function VisitorLog() {
               style={[
                 styles.overstayBanner,
                 {
-                  backgroundColor: isDark ? "#1C1400" : "#FFFBEB",
-                  borderColor: isDark ? "#92400E" : "#FCD34D",
+                  backgroundColor: warning + "16",
+                  borderColor: warning + "40",
                 },
               ]}
             >
               <View
                 style={[
                   styles.overstayBannerIcon,
-                  { backgroundColor: isDark ? "#3D2000" : "#FEF3C7" },
+                  { backgroundColor: warning + "22" },
                 ]}
               >
-                <Feather name="alert-triangle" size={18} color="#F59E0B" />
+                <Feather name="alert-triangle" size={18} color={warning} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text
-                  style={[styles.overstayBannerTitle, { color: "#F59E0B" }]}
+                  style={[styles.overstayBannerTitle, { color: warning }]}
                 >
                   {overstayCount} visitor{overstayCount > 1 ? "s" : ""}{" "}
                   overstaying
@@ -332,7 +353,7 @@ export default function VisitorLog() {
                   Tap to review and take action
                 </Text>
               </View>
-              <Feather name="chevron-right" size={16} color="#F59E0B" />
+              <Feather name="chevron-right" size={16} color={warning} />
             </TouchableOpacity>
           )}
 
@@ -603,10 +624,14 @@ export default function VisitorLog() {
           ) : (
             <View style={{ gap: 10 }}>
               {filteredVisitors.map((visitor) => {
-                const typeConfig = getVisitorTypeConfig(visitor.visitorType);
+                const typeConfig = getVisitorTypeConfig(
+                  visitor.visitorType,
+                  colors,
+                );
                 const statusConfig = getStatusConfig(
                   visitor.checkInAt,
                   visitor.checkOutAt,
+                  colors,
                 );
 
                 // Highlight card if this visitor is overstaying
@@ -618,8 +643,8 @@ export default function VisitorLog() {
                       )
                     : 0;
                 const visitorLimit =
-                  OVERSTAY_LIMITS[visitor.visitorType?.toUpperCase()] ??
-                  OVERSTAY_LIMITS.OTHER;
+                  DEFAULT_OVERSTAY_LIMITS[visitor.visitorType?.toUpperCase()] ??
+                  DEFAULT_OVERSTAY_LIMITS.OTHER;
                 const isOver = visitorMins > visitorLimit;
 
                 return (
@@ -640,15 +665,15 @@ export default function VisitorLog() {
                       <View
                         style={[
                           styles.overstayRow,
-                          { backgroundColor: isDark ? "#3B0000" : "#FEE2E2" },
+                          { backgroundColor: danger + "18" },
                         ]}
                       >
                         <Feather
                           name="alert-triangle"
                           size={12}
-                          color="#EF4444"
+                          color={danger}
                         />
-                        <Text style={styles.overstayRowText}>
+                        <Text style={[styles.overstayRowText, { color: danger }]}>
                           Overstaying by{" "}
                           {Math.floor(visitorMins - visitorLimit)} min
                           {visitorMins - visitorLimit > 1 ? "s" : ""}
@@ -717,8 +742,8 @@ export default function VisitorLog() {
                       style={[
                         styles.visitingBanner,
                         {
-                          backgroundColor: isDark ? "#1a2332" : "#EEF2FF",
-                          borderColor: isDark ? "#2d3748" : "#C7D2FE",
+                          backgroundColor: tintSoft,
+                          borderColor: borderCol,
                         },
                       ]}
                     >
@@ -770,7 +795,7 @@ export default function VisitorLog() {
                             styles.vTimeIcon,
                             {
                               backgroundColor: visitor.checkInAt
-                                ? "#D1FAE5"
+                                ? success + "1F"
                                 : borderCol,
                             },
                           ]}
@@ -778,7 +803,13 @@ export default function VisitorLog() {
                           <Feather
                             name="log-in"
                             size={13}
-                            color={visitor.checkInAt ? "#065F46" : muted}
+                            color={
+                              visitor.checkInAt
+                                ? isDark
+                                  ? success
+                                  : "#065F46"
+                                : muted
+                            }
                           />
                         </View>
                         <View>
@@ -804,7 +835,7 @@ export default function VisitorLog() {
                             styles.vTimeIcon,
                             {
                               backgroundColor: visitor.checkOutAt
-                                ? "#E5E7EB"
+                                ? muted + "22"
                                 : borderCol,
                             },
                           ]}
@@ -812,7 +843,7 @@ export default function VisitorLog() {
                           <Feather
                             name="log-out"
                             size={13}
-                            color={visitor.checkOutAt ? "#374151" : muted}
+                            color={visitor.checkOutAt ? textColor : muted}
                           />
                         </View>
                         <View>

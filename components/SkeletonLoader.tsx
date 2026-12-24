@@ -1,7 +1,7 @@
 /**
  * Skeleton loading placeholders that pulse with a shimmer effect.
  */
-import React, { useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Animated, StyleSheet, View } from "react-native";
 import { useThemeColors } from "@/hooks/useThemeColors";
 

@@ -1,5 +1,5 @@
 // @ts-nocheck
-import React, { useCallback, useState } from "react";
+import { useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -18,8 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import Toast from "@/components/Toast";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { useToast } from "@/hooks/useToast";
 import { useAppContext } from "@/contexts/AppContext";
 import { queryKeys } from "@/lib/queryKeys";
@@ -32,9 +31,9 @@ import {
 const VEHICLE_TYPES = ["CAR", "BIKE", "TRUCK", "SUV", "VAN", "OTHER"];
 
 const STATUS_CONFIG = {
-  PENDING: { color: "#F59E0B", bg: "#FEF3C7", label: "Pending" },
-  APPROVED: { color: "#10B981", bg: "#D1FAE5", label: "Approved" },
-  REJECTED: { color: "#EF4444", bg: "#FEE2E2", label: "Rejected" },
+  PENDING: { color: "#F59E0B", label: "Pending" },
+  APPROVED: { color: "#10B981", label: "Approved" },
+  REJECTED: { color: "#EF4444", label: "Rejected" },
 };
 
 const VEHICLE_ICONS: Record<string, string> = {
@@ -51,16 +50,9 @@ function statusCfg(s = "PENDING") {
 }
 
 export default function MyVehicles() {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === "dark";
-  const bg = useThemeColor({}, "background");
-  const text = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
+  const { bg, cardBg, fieldBg, text, muted, tint, borderCol } =
+    useThemeColors();
   const insets = useSafeAreaInsets();
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
-  const fieldBg = isDark ? "#111111" : "#F8FAFC";
 
   const { toast, showError, showSuccess, hideToast } = useToast();
   const { user, token } = useAppContext();
@@ -305,7 +297,7 @@ export default function MyVehicles() {
                             paddingHorizontal: 7,
                             paddingVertical: 3,
                             borderRadius: 6,
-                            backgroundColor: sc.bg,
+                            backgroundColor: sc.color + "1F",
                           }}
                         >
                           <Text

@@ -2,7 +2,7 @@ import * as Notifications from "expo-notifications";
 import * as Device from "expo-device";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
-import axios from "axios";
+import axios, { isAxiosError } from "axios";
 import { config } from "@/lib/config";
 
 /**
@@ -154,6 +154,7 @@ export async function unregisterPushNotifications(
 ): Promise<void> {
   try {
     await axios.delete(`${config.backendUrl}/notifications/token`, {
+      timeout: 4000,
       headers: {
         Authorization: `Bearer ${jwtToken}`,
         "Content-Type": "application/json",
@@ -161,9 +162,59 @@ export async function unregisterPushNotifications(
     });
   } catch (error) {
     // Ignore 401s on logout since an expired/invalid token is already unauthorized
-    if (axios.isAxiosError(error) && error.response?.status === 401) {
+    if (isAxiosError(error) && error.response?.status === 401) {
       return;
     }
     console.warn("Failed to clear push token:", error);
   }
+}
+
+/**
+ * Single source of truth for notification types that have a navigation route.
+ * Used by both `app/index.tsx` and `app/_layout.tsx` so startup routing never
+ * defers to a notification handler that silently ignores the payload.
+ */
+export const HANDLED_NOTIFICATION_ROUTES: Record<string, string> = {
+  VISITOR_CHECKIN: "/resident/visitors/passes",
+  VISITOR_CHECKOUT: "/resident/visitors/passes",
+  PACKAGE: "/(tabs)/mypackages",
+  ANNOUNCEMENT: "/(tabs)/home",
+  notice: "/resident/notice-board",
+  survey: "/resident/surveys",
+  poll: "/resident/election-polls",
+  MEETING: "/resident/meetings",
+  EMERGENCY_SOS: "/resident/community/emergency",
+  TICKET_UPDATE: "/resident/maintenance",
+  MAINTENANCE_REQUEST: "/admin/maintenance",
+  VEHICLE_REQUEST: "/admin/vehicles",
+  NEW_RESIDENT: "/admin",
+  NEW_USER: "/admin",
+  BOOKING_REMINDER: "/resident/bookings",
+};
+
+/**
+ * Returns true if the given notification payload & action represent an
+ * actionable notification that `_layout.tsx` will actively navigate to.
+ *
+ * Importantly, returns `false` for spurious Android/Samsung launch `Intent`
+ * extras (which `expo-notifications` wraps as a NotificationResponse with no
+ * `data.type`), unknown types, declined/cancelled calls, and stale/incomplete
+ * intercom call payloads.
+ */
+export function isActionableNotificationResponse(
+  data?: Record<string, string> | null,
+  actionIdentifier?: string,
+): boolean {
+  const type = data?.type;
+  if (!type) return false;
+
+  if (type === "INTERCOM_CALL") {
+    if (actionIdentifier === "DECLINE") return false;
+    if (!data?.callId || !data?.callerId) return false;
+    const sentAt = data.sentAt ? Number(data.sentAt) : 0;
+    if (sentAt > 0 && Date.now() - sentAt > 45_000) return false;
+    return true;
+  }
+
+  return Object.prototype.hasOwnProperty.call(HANDLED_NOTIFICATION_ROUTES, type);
 }

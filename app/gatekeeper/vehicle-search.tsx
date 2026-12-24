@@ -18,8 +18,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Toast from "@/components/Toast";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { useToast } from "@/hooks/useToast";
 import { useAppContext } from "@/contexts/AppContext";
 import { config } from "@/lib/config";
@@ -27,32 +26,12 @@ import { config } from "@/lib/config";
 // ── Vehicle type config ────────────────────────────────────────
 function getVehicleIcon(type) {
   const t = type?.toUpperCase();
-  if (t === "CAR")
-    return {
-      icon: "truck",
-      color: "#3B82F6",
-      bg: "#DBEAFE",
-      darkBg: "#0A1E40",
-    };
-  if (t === "BIKE")
-    return { icon: "wind", color: "#10B981", bg: "#D1FAE5", darkBg: "#002A1A" };
-  if (t === "SCOOTER")
-    return { icon: "zap", color: "#F59E0B", bg: "#FEF3C7", darkBg: "#2D1A00" };
-  if (t === "AUTO")
-    return {
-      icon: "navigation",
-      color: "#8B5CF6",
-      bg: "#EDE9FE",
-      darkBg: "#1E1040",
-    };
-  if (t === "TRUCK")
-    return {
-      icon: "truck",
-      color: "#EF4444",
-      bg: "#FEE2E2",
-      darkBg: "#3B0000",
-    };
-  return { icon: "info", color: "#6B7280", bg: "#F3F4F6", darkBg: "#1C1C1E" };
+  if (t === "CAR") return { icon: "truck", color: "#3B82F6" };
+  if (t === "BIKE") return { icon: "wind", color: "#10B981" };
+  if (t === "SCOOTER") return { icon: "zap", color: "#F59E0B" };
+  if (t === "AUTO") return { icon: "navigation", color: "#8B5CF6" };
+  if (t === "TRUCK") return { icon: "truck", color: "#EF4444" };
+  return { icon: "info", color: "#64748B" };
 }
 
 // ── Helpers ────────────────────────────────────────────────────
@@ -64,7 +43,7 @@ function formatPhone(p) {
 }
 
 // Highlight matching chars in a string
-function HighlightText({ text, query, style, isDark }) {
+function HighlightText({ text, query, style, warning, isDark }) {
   if (!query || !text) return <Text style={style}>{text}</Text>;
   const idx = text.toUpperCase().indexOf(query.toUpperCase());
   if (idx === -1) return <Text style={style}>{text}</Text>;
@@ -73,8 +52,8 @@ function HighlightText({ text, query, style, isDark }) {
       {text.slice(0, idx)}
       <Text
         style={{
-          backgroundColor: isDark ? "#854D0E" : "#FEF3C7",
-          color: isDark ? "#FCD34D" : "#92400E",
+          backgroundColor: warning + "30",
+          color: isDark ? warning : "#92400E",
           fontWeight: "800",
         }}
       >
@@ -89,12 +68,9 @@ function HighlightText({ text, query, style, isDark }) {
 function ResultCard({
   result,
   query,
-  isDark,
-  textColor,
-  muted,
-  borderCol,
-  cardBg,
+  colors,
 }) {
+  const { isDark, text: textColor, muted, borderCol, cardBg, fieldBg, warning } = colors;
   const vc = getVehicleIcon(result.vehicleType);
 
   return (
@@ -114,7 +90,7 @@ function ResultCard({
         <View
           style={[
             styles.vehicleIconWrap,
-            { backgroundColor: isDark ? vc.darkBg : vc.bg },
+            { backgroundColor: vc.color + "1F" },
           ]}
         >
           <Feather name={vc.icon} size={22} color={vc.color} />
@@ -124,6 +100,7 @@ function ResultCard({
             text={result.vehicleNo?.toUpperCase()}
             query={query}
             style={[styles.vehicleNo, { color: textColor }]}
+            warning={warning}
             isDark={isDark}
           />
           <View style={styles.vehicleTypeRow}>
@@ -131,7 +108,7 @@ function ResultCard({
               <View
                 style={[
                   styles.typePill,
-                  { backgroundColor: isDark ? vc.darkBg : vc.bg },
+                  { backgroundColor: vc.color + "1F" },
                 ]}
               >
                 <Text style={[styles.typePillText, { color: vc.color }]}>
@@ -143,7 +120,7 @@ function ResultCard({
               <View
                 style={[
                   styles.colorPill,
-                  { backgroundColor: isDark ? "#2C2C2E" : "#F1F5F9" },
+                  { backgroundColor: fieldBg },
                 ]}
               >
                 <View
@@ -165,13 +142,7 @@ function ResultCard({
             styles.ownerBadge,
             {
               backgroundColor:
-                result.ownerType === "RESIDENT"
-                  ? isDark
-                    ? "#0A1E40"
-                    : "#DBEAFE"
-                  : isDark
-                    ? "#1E1040"
-                    : "#EDE9FE",
+                result.ownerType === "RESIDENT" ? "#3B82F61F" : "#8B5CF61F",
             },
           ]}
         >
@@ -203,7 +174,7 @@ function ResultCard({
           <View
             style={[
               styles.detailIcon,
-              { backgroundColor: isDark ? "#1C2A1A" : "#D1FAE5" },
+              { backgroundColor: "#10B9811F" },
             ]}
           >
             <Feather name="user" size={13} color="#10B981" />
@@ -224,7 +195,7 @@ function ResultCard({
           <View
             style={[
               styles.detailIcon,
-              { backgroundColor: isDark ? "#0A1E40" : "#DBEAFE" },
+              { backgroundColor: "#3B82F61F" },
             ]}
           >
             <Feather name="home" size={13} color="#3B82F6" />
@@ -245,7 +216,7 @@ function ResultCard({
             <View
               style={[
                 styles.detailIcon,
-                { backgroundColor: isDark ? "#1E1040" : "#EDE9FE" },
+                { backgroundColor: "#8B5CF61F" },
               ]}
             >
               <Feather name="layers" size={13} color="#8B5CF6" />
@@ -265,7 +236,7 @@ function ResultCard({
             <View
               style={[
                 styles.detailIcon,
-                { backgroundColor: isDark ? "#2D1A00" : "#FEF3C7" },
+                { backgroundColor: "#F59E0B1F" },
               ]}
             >
               <Feather name="phone" size={13} color="#F59E0B" />
@@ -287,7 +258,7 @@ function ResultCard({
             <View
               style={[
                 styles.detailIcon,
-                { backgroundColor: isDark ? "#1C2A1A" : "#D1FAE5" },
+                { backgroundColor: "#10B9811F" },
               ]}
             >
               <Feather name="mail" size={13} color="#10B981" />
@@ -310,7 +281,7 @@ function ResultCard({
             <View
               style={[
                 styles.detailIcon,
-                { backgroundColor: isDark ? "#002030" : "#CFFAFE" },
+                { backgroundColor: "#06B6D41F" },
               ]}
             >
               <Feather name="tag" size={13} color="#06B6D4" />
@@ -330,7 +301,7 @@ function ResultCard({
             <View
               style={[
                 styles.detailIcon,
-                { backgroundColor: isDark ? "#1E1040" : "#EDE9FE" },
+                { backgroundColor: "#8B5CF61F" },
               ]}
             >
               <Feather name="settings" size={13} color="#8B5CF6" />
@@ -365,17 +336,23 @@ function ResultCard({
 
 // ── Main Screen ────────────────────────────────────────────────
 export default function VehicleSearch() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const textColor = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
-  const muted = isDark ? "#8E8E93" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1C1C1E" : "#FFFFFF";
-  const pageBg = isDark ? "#111111" : "#F2F2F7";
+  const colors = useThemeColors();
+  const {
+    bg: pageBg,
+    cardBg,
+    fieldBg,
+    text: textColor,
+    muted,
+    tint,
+    tintText,
+    tintSoft,
+    borderCol,
+    borderStrong,
+    btnTextColor,
+    info,
+  } = colors;
+  const inputBg = cardBg;
   const insets = useSafeAreaInsets();
-  const inputBg = isDark ? "#1C1C1E" : "#FFFFFF";
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState([]);
@@ -518,7 +495,7 @@ export default function VehicleSearch() {
           <View
             style={[
               styles.plateIconWrap,
-              { backgroundColor: isDark ? "#2C2C2E" : "#F1F5F9" },
+              { backgroundColor: fieldBg },
             ]}
           >
             <Feather name="truck" size={16} color={muted} />
@@ -555,22 +532,18 @@ export default function VehicleSearch() {
             styles.searchBtn,
             {
               backgroundColor:
-                query.trim().length >= 2
-                  ? tint
-                  : isDark
-                    ? "#2C2C2E"
-                    : "#E2E8F0",
+                query.trim().length >= 2 ? tint : borderStrong,
               opacity: loading ? 0.7 : 1,
             },
           ]}
         >
           {loading ? (
-            <ActivityIndicator size="small" color="#fff" />
+            <ActivityIndicator size="small" color={btnTextColor} />
           ) : (
             <Feather
               name="search"
               size={18}
-              color={query.trim().length >= 2 ? "#fff" : muted}
+              color={query.trim().length >= 2 ? btnTextColor : muted}
             />
           )}
         </TouchableOpacity>
@@ -609,7 +582,7 @@ export default function VehicleSearch() {
                       onPress={() => handleRecentTap(r)}
                       style={[
                         styles.recentChip,
-                        { backgroundColor: isDark ? "#2C2C2E" : "#F1F5F9" },
+                        { backgroundColor: fieldBg },
                       ]}
                     >
                       <Feather name="truck" size={11} color={muted} />
@@ -635,10 +608,10 @@ export default function VehicleSearch() {
                 <View
                   style={[
                     styles.tipsIcon,
-                    { backgroundColor: isDark ? "#0A1E40" : "#DBEAFE" },
+                    { backgroundColor: tintSoft },
                   ]}
                 >
-                  <Feather name="info" size={16} color="#3B82F6" />
+                  <Feather name="info" size={16} color={tintText} />
                 </View>
                 <Text style={[styles.tipsTitle, { color: textColor }]}>
                   How to search
@@ -684,7 +657,7 @@ export default function VehicleSearch() {
                       style={[
                         styles.exampleChip,
                         {
-                          backgroundColor: isDark ? "#2C2C2E" : "#F8FAFC",
+                          backgroundColor: fieldBg,
                           borderColor: borderCol,
                         },
                       ]}
@@ -733,7 +706,7 @@ export default function VehicleSearch() {
             <View
               style={[
                 styles.emptyIcon,
-                { backgroundColor: isDark ? "#2C2C2E" : "#F1F5F9" },
+                { backgroundColor: fieldBg },
               ]}
             >
               <Feather name="truck" size={32} color={muted} />
@@ -748,11 +721,11 @@ export default function VehicleSearch() {
               onPress={handleClear}
               style={[
                 styles.tryAgainBtn,
-                { backgroundColor: isDark ? "#2C2C2E" : "#F1F5F9" },
+                { backgroundColor: fieldBg },
               ]}
             >
-              <Feather name="search" size={14} color={tint} />
-              <Text style={[styles.tryAgainText, { color: tint }]}>
+              <Feather name="search" size={14} color={tintText} />
+              <Text style={[styles.tryAgainText, { color: tintText }]}>
                 Try another number
               </Text>
             </TouchableOpacity>
@@ -767,10 +740,10 @@ export default function VehicleSearch() {
               <View
                 style={[
                   styles.resultsBadge,
-                  { backgroundColor: isDark ? "#0A1E40" : "#DBEAFE" },
+                  { backgroundColor: info + "1F" },
                 ]}
               >
-                <Text style={[styles.resultsBadgeText, { color: "#3B82F6" }]}>
+                <Text style={[styles.resultsBadgeText, { color: info }]}>
                   {results.length} result{results.length !== 1 ? "s" : ""}
                 </Text>
               </View>
@@ -779,7 +752,7 @@ export default function VehicleSearch() {
               </Text>
               <View style={{ flex: 1 }} />
               <TouchableOpacity onPress={handleClear}>
-                <Text style={{ fontSize: 13, fontWeight: "600", color: tint }}>
+                <Text style={{ fontSize: 13, fontWeight: "600", color: tintText }}>
                   Clear
                 </Text>
               </TouchableOpacity>
@@ -790,11 +763,7 @@ export default function VehicleSearch() {
                 key={result.id || idx}
                 result={result}
                 query={query}
-                isDark={isDark}
-                textColor={textColor}
-                muted={muted}
-                borderCol={borderCol}
-                cardBg={cardBg}
+                colors={colors}
               />
             ))}
           </>

@@ -15,8 +15,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 
 import Toast from "@/components/Toast";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { CallHistoryList } from "@/components/intercom/CallHistoryList";
+import { CallPermissionBanner } from "@/components/intercom/CallPermissionBanner";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { useToast } from "@/hooks/useToast";
 import { useAppContext } from "@/contexts/AppContext";
 import { queryKeys } from "@/lib/queryKeys";
@@ -51,19 +52,13 @@ function getInitials(name = "") {
 }
 
 export default function GatekeeperIntercom() {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === "dark";
-  const bg = useThemeColor({}, "background");
-  const text = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
+  const { bg, cardBg, fieldBg, text, muted, tint, borderCol, success } =
+    useThemeColors();
   const insets = useSafeAreaInsets();
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
-  const fieldBg = isDark ? "#111111" : "#F8FAFC";
 
-  const { toast, showError, hideToast } = useToast();
+  const { toast, hideToast } = useToast();
   const [query, setQuery] = useState("");
+  const [activeTab, setActiveTab] = useState<"contacts" | "history">("contacts");
 
   const { user, token } = useAppContext();
   const communityId = user?.communityId ?? "";
@@ -136,49 +131,105 @@ export default function GatekeeperIntercom() {
         <Text style={{ fontSize: 12, color: muted, marginTop: 2 }}>
           {residents.length} resident{residents.length !== 1 ? "s" : ""}
         </Text>
-      </View>
 
-      {/* Search */}
-      <View
-        style={{
-          paddingHorizontal: 16,
-          paddingVertical: 10,
-          borderBottomWidth: 1,
-          borderBottomColor: borderCol,
-        }}
-      >
+        {/* Segmented toggle: Directory / History */}
         <View
           style={{
             flexDirection: "row",
-            alignItems: "center",
-            gap: 8,
             backgroundColor: fieldBg,
-            borderRadius: 12,
+            borderRadius: 10,
+            padding: 3,
+            marginTop: 12,
             borderWidth: 1,
-            borderColor: query ? tint : borderCol,
-            paddingHorizontal: 12,
-            paddingVertical: 10,
+            borderColor: borderCol,
           }}
         >
-          <Feather name="search" size={15} color={muted} />
-          <TextInput
-            style={{ flex: 1, fontSize: 14, color: text }}
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search name, unit or block…"
-            placeholderTextColor={muted}
-            autoCorrect={false}
-            returnKeyType="search"
-          />
-          {query.length > 0 && (
-            <Pressable onPress={() => setQuery("")}>
-              <Feather name="x-circle" size={15} color={muted} />
-            </Pressable>
-          )}
+          {(["contacts", "history"] as const).map((tab) => {
+            const active = activeTab === tab;
+            return (
+              <Pressable
+                key={tab}
+                onPress={() => setActiveTab(tab)}
+                style={{
+                  flex: 1,
+                  paddingVertical: 7,
+                  borderRadius: 8,
+                  backgroundColor: active ? cardBg : "transparent",
+                  alignItems: "center",
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 13,
+                    fontWeight: active ? "700" : "500",
+                    color: active ? text : muted,
+                  }}
+                >
+                  {tab === "contacts" ? "Directory" : "Call History"}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
       </View>
 
-      {loading ? (
+      {activeTab === "history" ? (
+        <CallHistoryList
+          bottomPadding={92}
+          onCallBack={(peer) =>
+            handleCall({
+              id: peer.id,
+              name: peer.name,
+              unitNumber: peer.unitNumber,
+              blockName: peer.blockName,
+            })
+          }
+        />
+      ) : (
+        <>
+          {/* Search */}
+          <View
+            style={{
+              paddingHorizontal: 16,
+              paddingVertical: 10,
+              borderBottomWidth: 1,
+              borderBottomColor: borderCol,
+              gap: 10,
+            }}
+          >
+            <CallPermissionBanner />
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 8,
+                backgroundColor: fieldBg,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: query ? tint : borderCol,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+              }}
+            >
+              <Feather name="search" size={15} color={muted} />
+              <TextInput
+                style={{ flex: 1, fontSize: 14, color: text }}
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Search name, unit or block…"
+                placeholderTextColor={muted}
+                autoCorrect={false}
+                returnKeyType="search"
+              />
+              {query.length > 0 && (
+                <Pressable onPress={() => setQuery("")}>
+                  <Feather name="x-circle" size={15} color={muted} />
+                </Pressable>
+              )}
+            </View>
+          </View>
+
+          {loading ? (
         <View
           style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
         >
@@ -291,19 +342,21 @@ export default function GatekeeperIntercom() {
                       width: 40,
                       height: 40,
                       borderRadius: 20,
-                      backgroundColor: "#10B98115",
+                      backgroundColor: success + "18",
                       alignItems: "center",
                       justifyContent: "center",
                       opacity: pressed ? 0.7 : 1,
                     })}
                   >
-                    <Feather name="phone" size={18} color="#10B981" />
+                    <Feather name="phone" size={18} color={success} />
                   </Pressable>
                 </View>
               );
             })
           )}
         </ScrollView>
+      )}
+        </>
       )}
 
       <Toast {...toast} onHide={hideToast} />

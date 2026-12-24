@@ -1,7 +1,6 @@
 ﻿// @ts-nocheck
 import Toast from "@/components/Toast";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { useToast } from "@/hooks/useToast";
 import { useAppContext } from "@/contexts/AppContext";
 import { queryKeys } from "@/lib/queryKeys";
@@ -123,16 +122,18 @@ function nowTime() {
 }
 
 export default function Visitors() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const text = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
+  const {
+    bg,
+    cardBg,
+    fieldBg,
+    text,
+    muted,
+    tint,
+    borderCol,
+    warning,
+    danger,
+  } = useThemeColors();
   const insets = useSafeAreaInsets();
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
-  const fieldBg = isDark ? "#111111" : "#F8FAFC";
 
   const [showNew, setShowNew] = useState(false);
   const [from, setFrom] = useState(nowDate());
@@ -150,7 +151,7 @@ export default function Visitors() {
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [showFromPicker, setShowFromPicker] = useState(false);
   const [showToPicker, setShowToPicker] = useState(false);
-  const [ticker, setTicker] = useState(0); // forces re-render every minute for live durations
+  const [, setTicker] = useState(0); // forces re-render every minute for live durations
 
   const { toast, showError, showSuccess, hideToast } = useToast();
   const searchParams = useLocalSearchParams();
@@ -317,13 +318,13 @@ export default function Visitors() {
                 paddingHorizontal: 10,
                 paddingVertical: 7,
                 borderRadius: 20,
-                backgroundColor: isDark ? "#3B0000" : "#FEE2E2",
+                backgroundColor: danger + "1F",
                 marginRight: 4,
               }}
             >
-              <Feather name="alert-triangle" size={13} color="#EF4444" />
+              <Feather name="alert-triangle" size={13} color={danger} />
               <Text
-                style={{ fontSize: 12, fontWeight: "700", color: "#EF4444" }}
+                style={{ fontSize: 12, fontWeight: "700", color: danger }}
               >
                 {overstayCount} Overstay
               </Text>
@@ -366,10 +367,10 @@ export default function Visitors() {
               flexDirection: "row",
               alignItems: "center",
               gap: 12,
-              backgroundColor: isDark ? "#1C1400" : "#FFFBEB",
+              backgroundColor: warning + "16",
               borderRadius: 14,
               borderWidth: 1,
-              borderColor: isDark ? "#92400E" : "#FCD34D",
+              borderColor: warning + "45",
               padding: 14,
             }}
           >
@@ -378,16 +379,16 @@ export default function Visitors() {
                 width: 40,
                 height: 40,
                 borderRadius: 12,
-                backgroundColor: isDark ? "#3D2000" : "#FEF3C7",
+                backgroundColor: warning + "22",
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
-              <Feather name="alert-triangle" size={18} color="#F59E0B" />
+              <Feather name="alert-triangle" size={18} color={warning} />
             </View>
             <View style={{ flex: 1 }}>
               <Text
-                style={{ fontSize: 14, fontWeight: "700", color: "#F59E0B" }}
+                style={{ fontSize: 14, fontWeight: "700", color: warning }}
               >
                 {overstayCount} visitor{overstayCount > 1 ? "s" : ""}{" "}
                 overstaying
@@ -396,7 +397,7 @@ export default function Visitors() {
                 Tap to view details and ask them to check out
               </Text>
             </View>
-            <Feather name="chevron-right" size={16} color="#F59E0B" />
+            <Feather name="chevron-right" size={16} color={warning} />
           </Pressable>
         )}
 
@@ -571,7 +572,7 @@ export default function Visitors() {
                       flexDirection: "row",
                       alignItems: "center",
                       gap: 8,
-                      backgroundColor: isDark ? urgency.darkBg : urgency.bg,
+                      backgroundColor: urgency.color + "1A",
                       paddingHorizontal: 14,
                       paddingVertical: 8,
                     }}

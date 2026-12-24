@@ -1,5 +1,5 @@
 // @ts-nocheck
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   BackHandler,
@@ -14,6 +14,32 @@ import { Audio } from "expo-av";
 import * as Notifications from "expo-notifications";
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Colors } from "@/constants/Colors";
+import { getToken, getUser } from "@/lib/auth";
+import { config } from "@/lib/config";
+import {
+  acceptCall,
+  endCall,
+  initiateCall,
+  joinCallRoom,
+  notifyCallCancelled,
+  notifyCallReceiver,
+  recordCallEvent,
+  rejectCall,
+  sendIceCandidate,
+  sendSdpAnswer,
+  sendSdpOffer,
+  setActiveCallId,
+  subscribeBusyMissedCalls,
+} from "@/lib/intercom";
+import type {
+  CallPayload,
+  CallRoomHandle,
+  CallType,
+  IceCandidatePayload,
+  WebRTCPayload,
+} from "@/lib/intercom";
+
 let mediaDevices: any = null;
 let RTCPeerConnection: any = null;
 let RTCSessionDescription: any = null;
@@ -37,31 +63,6 @@ try {
 } catch {
   // Not installed — speaker toggle falls back to expo-av on iOS only
 }
-
-import { useThemeColor } from "@/hooks/useThemeColor";
-import { getToken, getUser } from "@/lib/auth";
-import { config } from "@/lib/config";
-import {
-  acceptCall,
-  endCall,
-  initiateCall,
-  joinCallRoom,
-  notifyCallCancelled,
-  notifyCallReceiver,
-  rejectCall,
-  sendIceCandidate,
-  sendSdpAnswer,
-  sendSdpOffer,
-  setActiveCallId,
-  subscribeBusyMissedCalls,
-} from "@/lib/intercom";
-import type {
-  CallPayload,
-  CallRoomHandle,
-  CallType,
-  IceCandidatePayload,
-  WebRTCPayload,
-} from "@/lib/intercom";
 
 type CallMode = "outgoing" | "incoming" | "active" | "busy" | "declined" | "ended";
 
@@ -147,13 +148,17 @@ export default function CallScreen() {
   }>();
 
   const insets = useSafeAreaInsets();
-  const tint = useThemeColor({}, "tint");
+  const tint = Colors.dark.tintText;
+  const darkBg = Colors.dark.background;
+  const darkMuted = Colors.dark.muted;
+  const darkBorder = Colors.dark.border;
 
   const [callMode, setCallMode] = useState<CallMode>(
     (params.mode as CallMode) ?? "outgoing",
   );
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [duration, setDuration] = useState(0);
+  const durationRef = useRef(0);
   const [mediaConnected, setMediaConnected] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [isSpeaker, setIsSpeaker] = useState(false);
@@ -280,7 +285,13 @@ export default function CallScreen() {
 
   const startTimer = useCallback(() => {
     if (timerRef.current) return;
-    timerRef.current = setInterval(() => setDuration((d) => d + 1), 1000);
+    timerRef.current = setInterval(() => {
+      setDuration((d) => {
+        const next = d + 1;
+        durationRef.current = next;
+        return next;
+      });
+    }, 1000);
   }, []);
 
   const stopTimer = useCallback(() => {
@@ -659,6 +670,14 @@ export default function CallScreen() {
         stopTimer();
         cleanupWebRTC();
         setCallMode("busy");
+        const p = buildPayload();
+        recordCallEvent({
+          callId: p.callId,
+          callType: p.callType,
+          callerId: p.callerId,
+          receiverId: p.receiverId,
+          status: "BUSY",
+        });
         scheduleCloseCallScreen(2200);
       } else if (type === "call:rejected") {
         clearTimeouts();
@@ -668,11 +687,23 @@ export default function CallScreen() {
         setCallMode("declined");
         scheduleCloseCallScreen(2000);
       } else if (type === "call:ended") {
+        const wasActive = callModeRef.current === "active";
         clearTimeouts();
         stopRing();
         stopTimer();
         cleanupWebRTC();
         setCallMode("ended");
+        if (wasActive) {
+          const p = buildPayload();
+          recordCallEvent({
+            callId: p.callId,
+            callType: p.callType,
+            callerId: p.callerId,
+            receiverId: p.receiverId,
+            status: "ENDED",
+            durationSec: durationRef.current,
+          });
+        }
         scheduleCloseCallScreen(2000);
       } else if (type === "call:sdp_offer") {
         const wp = p as WebRTCPayload;
@@ -754,7 +785,19 @@ export default function CallScreen() {
       console.error("[Intercom] initiateCall failed:", err);
       closeCallScreen();
     });
-    getToken().then((token) => notifyCallReceiver(payload, token));
+    getToken().then((token) => {
+      notifyCallReceiver(payload, token);
+      recordCallEvent(
+        {
+          callId: payload.callId,
+          callType: payload.callType,
+          callerId: payload.callerId,
+          receiverId: payload.receiverId,
+          status: "INITIATED",
+        },
+        token,
+      );
+    });
 
     // Pre-warm peer connection + mic + SDP offer while ringing; Trickle ICE
     // candidates accumulate in localIceQueueRef so accept -> offer is instant.
@@ -774,6 +817,16 @@ export default function CallScreen() {
       cleanupWebRTC();
       const token = await getToken().catch(() => null);
       if (token) notifyCallCancelled(payload, token).catch(() => {});
+      recordCallEvent(
+        {
+          callId: payload.callId,
+          callType: payload.callType,
+          callerId: payload.callerId,
+          receiverId: payload.receiverId,
+          status: "MISSED",
+        },
+        token,
+      );
       try {
         await endCall(params.peerId, payload, roomRef.current);
       } catch {}
@@ -797,11 +850,19 @@ export default function CallScreen() {
       await stopRing();
 
       const pc = setupPeerConnection();
+      const payload = buildPayload();
       // Acquire microphone & send call:accepted concurrently to shave setup latency
       await Promise.all([
         startAudio(),
-        acceptCall(buildPayload(), roomRef.current),
+        acceptCall(payload, roomRef.current),
       ]);
+      recordCallEvent({
+        callId: payload.callId,
+        callType: payload.callType,
+        callerId: payload.callerId,
+        receiverId: payload.receiverId,
+        status: "ACCEPTED",
+      });
 
       // Bail out if the caller ended the call while audio setup was in progress
       if (
@@ -861,22 +922,52 @@ export default function CallScreen() {
     clearTimeouts();
     await stopRing();
     cleanupWebRTC();
+    const payload = buildPayload();
+    recordCallEvent({
+      callId: payload.callId,
+      callType: payload.callType,
+      callerId: payload.callerId,
+      receiverId: payload.receiverId,
+      status: "REJECTED",
+    });
     try {
-      await rejectCall(buildPayload(), roomRef.current);
+      await rejectCall(payload, roomRef.current);
     } catch {}
     closeCallScreen();
   }, [buildPayload, cleanupWebRTC, clearTimeouts, closeCallScreen, stopRing]);
 
   const handleEnd = useCallback(async () => {
+    const prevMode = callModeRef.current;
     clearTimeouts();
     await stopRing();
     stopTimer();
     cleanupWebRTC();
     const payload = buildPayload();
-    if (callModeRef.current === "outgoing") {
+    if (prevMode === "outgoing") {
       getToken()
-        .then((token) => notifyCallCancelled(payload, token))
+        .then((token) => {
+          notifyCallCancelled(payload, token);
+          recordCallEvent(
+            {
+              callId: payload.callId,
+              callType: payload.callType,
+              callerId: payload.callerId,
+              receiverId: payload.receiverId,
+              status: "MISSED",
+            },
+            token,
+          );
+        })
         .catch(() => {});
+    } else if (prevMode === "active") {
+      recordCallEvent({
+        callId: payload.callId,
+        callType: payload.callType,
+        callerId: payload.callerId,
+        receiverId: payload.receiverId,
+        status: "ENDED",
+        durationSec: durationRef.current,
+      });
     }
     try {
       await endCall(params.peerId, payload, roomRef.current);
@@ -957,7 +1048,7 @@ export default function CallScreen() {
       <View
         style={{
           flex: 1,
-          backgroundColor: "#0D0D0D",
+          backgroundColor: darkBg,
           alignItems: "center",
           justifyContent: "center",
           gap: 16,
@@ -988,12 +1079,12 @@ export default function CallScreen() {
               : "Call Ended"}
         </Text>
         {callMode === "busy" && (
-          <Text style={{ fontSize: 14, color: "#94A3B8", textAlign: "center" }}>
+          <Text style={{ fontSize: 14, color: darkMuted, textAlign: "center" }}>
             User is on another call
           </Text>
         )}
         {callMode === "ended" && duration > 0 && (
-          <Text style={{ fontSize: 14, color: "#94A3B8" }}>
+          <Text style={{ fontSize: 14, color: darkMuted }}>
             Duration {fmtDuration(duration)}
           </Text>
         )}
@@ -1006,7 +1097,7 @@ export default function CallScreen() {
     <View
       style={{
         flex: 1,
-        backgroundColor: "#0D0D0D",
+        backgroundColor: darkBg,
         paddingTop: insets.top + 20,
         paddingBottom: insets.bottom + 28,
         paddingHorizontal: 28,
@@ -1019,14 +1110,14 @@ export default function CallScreen() {
             paddingHorizontal: 14,
             paddingVertical: 5,
             borderRadius: 20,
-            backgroundColor: "rgba(255,255,255,0.07)",
+            backgroundColor: darkBorder,
           }}
         >
           <Text
             style={{
               fontSize: 10,
               fontWeight: "700",
-              color: "#64748B",
+              color: darkMuted,
               letterSpacing: 1.2,
             }}
           >
@@ -1096,7 +1187,7 @@ export default function CallScreen() {
             {params.peerName ?? "Unknown"}
           </Text>
           {!!peerSub && (
-            <Text style={{ fontSize: 13, color: "#64748B" }}>{peerSub}</Text>
+            <Text style={{ fontSize: 13, color: darkMuted }}>{peerSub}</Text>
           )}
 
           {/* Status / timer */}
@@ -1168,7 +1259,7 @@ export default function CallScreen() {
                 color={isMuted ? "#EF4444" : "#fff"}
               />
             </View>
-            <Text style={{ fontSize: 11, color: "#64748B" }}>
+            <Text style={{ fontSize: 11, color: darkMuted }}>
               {isMuted ? "Unmute" : "Mute"}
             </Text>
           </Pressable>
@@ -1195,7 +1286,7 @@ export default function CallScreen() {
                 color={isSpeaker ? tint : "#fff"}
               />
             </View>
-            <Text style={{ fontSize: 11, color: "#64748B" }}>
+            <Text style={{ fontSize: 11, color: darkMuted }}>
               {isSpeaker ? "Speaker" : "Earpiece"}
             </Text>
           </Pressable>
@@ -1229,7 +1320,7 @@ export default function CallScreen() {
               >
                 <Feather name="phone-off" size={28} color="#fff" />
               </Pressable>
-              <Text style={{ fontSize: 13, color: "#94A3B8" }}>Decline</Text>
+              <Text style={{ fontSize: 13, color: darkMuted }}>Decline</Text>
             </View>
 
             {/* Accept */}
@@ -1253,7 +1344,7 @@ export default function CallScreen() {
                   <Feather name="phone" size={28} color="#fff" />
                 )}
               </Pressable>
-              <Text style={{ fontSize: 13, color: "#94A3B8" }}>Accept</Text>
+              <Text style={{ fontSize: 13, color: darkMuted }}>Accept</Text>
             </View>
           </>
         ) : (
@@ -1273,7 +1364,7 @@ export default function CallScreen() {
             >
               <Feather name="phone-off" size={28} color="#fff" />
             </Pressable>
-            <Text style={{ fontSize: 13, color: "#94A3B8" }}>
+            <Text style={{ fontSize: 13, color: darkMuted }}>
               {callMode === "outgoing" ? "Cancel" : "End Call"}
             </Text>
           </View>

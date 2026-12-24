@@ -67,6 +67,7 @@ import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 
@@ -269,6 +270,8 @@ object IntercomCallHelper {
       flags = flags or Notification.FLAG_INSISTENT
     }
 
+    wakeScreenBriefly(context)
+
     try {
       NotificationManagerCompat.from(context).notify(
         "$TAG_PREFIX$callId",
@@ -279,7 +282,17 @@ object IntercomCallHelper {
       // POST_NOTIFICATIONS not granted
     }
 
-    wakeScreenBriefly(context)
+    // On Android 10+, setFullScreenIntent only launches an Activity when the
+    // screen is locked. When the screen is unlocked and the app is backgrounded
+    // or killed, directly launch the call screen if overlay permission is granted.
+    val canDirectLaunch =
+      Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+        (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && Settings.canDrawOverlays(context))
+    if (canDirectLaunch) {
+      try {
+        context.startActivity(buildLaunchIntent(context, openUri))
+      } catch (_: Exception) {}
+    }
   }
 
   fun cancelIncomingCallNotification(context: Context, callId: String?) {
@@ -365,6 +378,14 @@ class IntercomCallReceiver : BroadcastReceiver() {
 function buildIntercomStateModuleKt(pkg) {
   return `package ${pkg}
 
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import com.facebook.react.bridge.Arguments
+import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
@@ -377,6 +398,62 @@ class IntercomStateModule(reactContext: ReactApplicationContext) :
   fun setInCall(inCall: Boolean, callId: String?) {
     IntercomCallHelper.isJsInCall = inCall
     IntercomCallHelper.jsActiveCallId = if (inCall) callId else null
+  }
+
+  @ReactMethod
+  fun getCallDisplayPermissions(promise: Promise) {
+    try {
+      val ctx = reactApplicationContext
+      val canDrawOverlays = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        Settings.canDrawOverlays(ctx)
+      } else {
+        true
+      }
+      val canUseFullScreenIntent = if (Build.VERSION.SDK_INT >= 34) {
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.canUseFullScreenIntent()
+      } else {
+        true
+      }
+      val result = Arguments.createMap().apply {
+        putBoolean("canDrawOverlays", canDrawOverlays)
+        putBoolean("canUseFullScreenIntent", canUseFullScreenIntent)
+        putInt("sdkInt", Build.VERSION.SDK_INT)
+      }
+      promise.resolve(result)
+    } catch (e: Exception) {
+      promise.reject("ERR_CALL_PERMISSIONS", e)
+    }
+  }
+
+  @ReactMethod
+  fun openOverlaySettings() {
+    val ctx = reactApplicationContext
+    val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+      Intent(
+        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+        Uri.parse("package:\${ctx.packageName}")
+      )
+    } else {
+      Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:\${ctx.packageName}"))
+    }
+    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    ctx.startActivity(intent)
+  }
+
+  @ReactMethod
+  fun openFullScreenIntentSettings() {
+    val ctx = reactApplicationContext
+    val intent = if (Build.VERSION.SDK_INT >= 34) {
+      Intent(
+        Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+        Uri.parse("package:\${ctx.packageName}")
+      )
+    } else {
+      Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:\${ctx.packageName}"))
+    }
+    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    ctx.startActivity(intent)
   }
 }
 `;
@@ -580,6 +657,7 @@ const withIntercomCallNotifications = (config) => {
     const manifest = cfg.modResults;
     ensurePermission(manifest, "android.permission.WAKE_LOCK");
     ensurePermission(manifest, "android.permission.USE_FULL_SCREEN_INTENT");
+    ensurePermission(manifest, "android.permission.SYSTEM_ALERT_WINDOW");
     ensurePermission(manifest, "android.permission.VIBRATE");
     ensurePermission(manifest, "android.permission.MODIFY_AUDIO_SETTINGS");
 

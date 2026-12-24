@@ -1,5 +1,5 @@
 // @ts-nocheck
-import React, { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -14,8 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import axios from "axios";
 
 import Toast from "@/components/Toast";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { useToast } from "@/hooks/useToast";
 import { getCommunityId, getToken, getUser } from "@/lib/auth";
 import { config } from "@/lib/config";
@@ -32,14 +31,8 @@ function fmtTime(iso: string) {
 }
 
 export default function EmergencySOS() {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === "dark";
-  const bg = useThemeColor({}, "background");
-  const text = useThemeColor({}, "text");
+  const { bg, cardBg, fieldBg, text, muted, borderCol } = useThemeColors();
   const insets = useSafeAreaInsets();
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
 
   const { toast, showError, showSuccess, hideToast } = useToast();
 
@@ -185,7 +178,7 @@ export default function EmergencySOS() {
               flexDirection: "row",
               alignItems: "center",
               gap: 8,
-              backgroundColor: isDark ? "#1A1A1A" : "#F8FAFC",
+              backgroundColor: fieldBg,
               borderRadius: 12,
               borderWidth: 1,
               borderColor: borderCol,

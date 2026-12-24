@@ -1,5 +1,5 @@
 // @ts-nocheck
-import React, { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Modal,
@@ -18,8 +18,7 @@ import DateTimePicker, {
 } from "@react-native-community/datetimepicker";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Toast from "@/components/Toast";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { useToast } from "@/hooks/useToast";
 import { useAppContext } from "@/contexts/AppContext";
 import { queryKeys } from "@/lib/queryKeys";
@@ -50,15 +49,17 @@ function isoDate(d: Date) {
 }
 
 export default function RentParking() {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === "dark";
-  const bg = useThemeColor({}, "background");
-  const text = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
+  const {
+    bg,
+    cardBg,
+    fieldBg,
+    text,
+    muted,
+    tint,
+    borderCol,
+    success,
+  } = useThemeColors();
   const insets = useSafeAreaInsets();
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
 
   const { toast, showError, showSuccess, hideToast } = useToast();
   const { user, token } = useAppContext();
@@ -401,14 +402,14 @@ export default function RentParking() {
                         paddingHorizontal: 8,
                         paddingVertical: 3,
                         borderRadius: 8,
-                        backgroundColor: isActive ? "#10B98120" : "#94A3B820",
+                        backgroundColor: isActive ? success + "20" : muted + "20",
                       }}
                     >
                       <Text
                         style={{
                           fontSize: 10,
                           fontWeight: "700",
-                          color: isActive ? "#10B981" : "#94A3B8",
+                          color: isActive ? success : muted,
                         }}
                       >
                         {isActive ? "ACTIVE" : "CANCELLED"}
@@ -515,7 +516,7 @@ export default function RentParking() {
                     flexDirection: "row",
                     alignItems: "center",
                     gap: 8,
-                    backgroundColor: isDark ? "#111" : "#F8FAFC",
+                    backgroundColor: fieldBg,
                     borderRadius: 12,
                     borderWidth: 1,
                     borderColor: borderCol,
@@ -528,7 +529,7 @@ export default function RentParking() {
                   </Text>
                 </Pressable>
                 {Platform.OS === "ios" && showFromPicker && (
-                  <View style={{ backgroundColor: isDark ? "#0F1623" : "#F8FAFC", borderRadius: 12, padding: 8, marginTop: 6 }}>
+                  <View style={{ backgroundColor: fieldBg, borderRadius: 12, padding: 8, marginTop: 6 }}>
                     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                       <Text style={{ fontSize: 12, fontWeight: "700", color: muted }}>From Date</Text>
                       <Pressable onPress={() => setShowFromPicker(false)}>
@@ -584,7 +585,7 @@ export default function RentParking() {
                     flexDirection: "row",
                     alignItems: "center",
                     gap: 8,
-                    backgroundColor: isDark ? "#111" : "#F8FAFC",
+                    backgroundColor: fieldBg,
                     borderRadius: 12,
                     borderWidth: 1,
                     borderColor: borderCol,
@@ -597,7 +598,7 @@ export default function RentParking() {
                   </Text>
                 </Pressable>
                 {Platform.OS === "ios" && showToPicker && (
-                  <View style={{ backgroundColor: isDark ? "#0F1623" : "#F8FAFC", borderRadius: 12, padding: 8, marginTop: 6 }}>
+                  <View style={{ backgroundColor: fieldBg, borderRadius: 12, padding: 8, marginTop: 6 }}>
                     <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                       <Text style={{ fontSize: 12, fontWeight: "700", color: muted }}>To Date</Text>
                       <Pressable onPress={() => setShowToPicker(false)}>

@@ -1,5 +1,5 @@
 // @ts-nocheck
-import React, { useState } from "react";
+import { useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -15,32 +15,33 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import Toast from "@/components/Toast";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { useToast } from "@/hooks/useToast";
 import { useAppContext } from "@/contexts/AppContext";
 import { queryKeys } from "@/lib/queryKeys";
 import { fetchAdminVehicles, updateAdminVehicle } from "@/lib/queries/admin";
 
 const TABS = ["PENDING", "APPROVED", "REJECTED"] as const;
-type Tab = (typeof TABS)[number];
-
-const STATUS_CONFIG = {
-  PENDING: { color: "#F59E0B", bg: "#FEF3C720", label: "Pending" },
-  APPROVED: { color: "#10B981", bg: "#10B98120", label: "Approved" },
-  REJECTED: { color: "#EF4444", bg: "#EF444420", label: "Rejected" },
-};
 
 export default function AdminVehicles() {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === "dark";
-  const bg = useThemeColor({}, "background");
-  const text = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
+  const {
+    bg,
+    cardBg,
+    fieldBg,
+    text,
+    muted,
+    tint,
+    borderCol,
+    success,
+    warning,
+    danger,
+  } = useThemeColors();
   const insets = useSafeAreaInsets();
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
+  const STATUS_CONFIG = {
+    PENDING: { color: warning, bg: warning + "20", label: "Pending" },
+    APPROVED: { color: success, bg: success + "20", label: "Approved" },
+    REJECTED: { color: danger, bg: danger + "20", label: "Rejected" },
+  };
 
   const { toast, showError, showSuccess, hideToast } = useToast();
   const { token, communityId } = useAppContext();
@@ -108,8 +109,6 @@ export default function AdminVehicles() {
       },
     );
   };
-
-  const fieldBg = isDark ? "#111111" : "#F8FAFC";
 
   return (
     <View style={{ flex: 1, backgroundColor: bg }}>
@@ -350,7 +349,7 @@ export default function AdminVehicles() {
           style={{
             position: "absolute",
             inset: 0,
-            backgroundColor: "rgba(0,0,0,0.5)",
+            backgroundColor: "rgba(2,6,23,0.58)",
             justifyContent: "flex-end",
           }}
         >

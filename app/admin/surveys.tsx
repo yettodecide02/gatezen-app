@@ -6,7 +6,6 @@ import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -22,8 +21,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import ConfirmModal from "@/components/ConfirmModal";
 import Toast from "@/components/Toast";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { useToast } from "@/hooks/useToast";
 import { useAppContext } from "@/contexts/AppContext";
 import { queryKeys } from "@/lib/queryKeys";
@@ -71,15 +69,21 @@ function daysLeft(endDate) {
 // --- Survey Card (Admin) ---
 function SurveyCard({
   survey,
-  isDark,
-  textColor,
-  muted,
-  tint,
-  borderCol,
+  colors,
   onViewResults,
   onDelete,
 }) {
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
+  const {
+    cardBg,
+    text: textColor,
+    muted,
+    tintText,
+    tintSoft,
+    borderCol,
+    success,
+    danger,
+    info,
+  } = colors;
   const st = surveyStatus(survey);
   const dl = daysLeft(survey.endDate);
   const qCount = survey.questions?.length ?? survey.questionCount ?? 0;
@@ -98,11 +102,11 @@ function SurveyCard({
         <View
           style={[
             styles.activePulse,
-            { backgroundColor: isDark ? "#002A1A" : "#D1FAE5" },
+            { backgroundColor: success + "1A" },
           ]}
         >
-          <View style={styles.pulseDot} />
-          <Text style={styles.pulseText}>
+          <View style={[styles.pulseDot, { backgroundColor: success }]} />
+          <Text style={[styles.pulseText, { color: success }]}>
             Survey open{dl ? ` · ${dl}` : ""}
           </Text>
         </View>
@@ -114,10 +118,10 @@ function SurveyCard({
           <View
             style={[
               styles.surveyIconWrap,
-              { backgroundColor: isDark ? "#0A1E40" : "#DBEAFE" },
+              { backgroundColor: tintSoft },
             ]}
           >
-            <Feather name="clipboard" size={17} color="#3B82F6" />
+            <Feather name="clipboard" size={17} color={tintText} />
           </View>
           <View style={{ flex: 1 }}>
             <Text
@@ -138,7 +142,7 @@ function SurveyCard({
           <View
             style={[
               styles.statusPill,
-              { backgroundColor: isDark ? st.darkBg : st.bg },
+              { backgroundColor: st.color + "1F" },
             ]}
           >
             <Text style={[styles.statusPillText, { color: st.color }]}>
@@ -182,13 +186,13 @@ function SurveyCard({
             style={[
               styles.actionBtnMain,
               {
-                backgroundColor: isDark ? "#0A1E40" : "#DBEAFE",
-                borderColor: "#3B82F620",
+                backgroundColor: info + "1A",
+                borderColor: info + "30",
               },
             ]}
           >
-            <Feather name="bar-chart-2" size={14} color="#3B82F6" />
-            <Text style={[styles.actionBtnMainText, { color: "#3B82F6" }]}>
+            <Feather name="bar-chart-2" size={14} color={info} />
+            <Text style={[styles.actionBtnMainText, { color: info }]}>
               View Results
             </Text>
           </TouchableOpacity>
@@ -196,10 +200,10 @@ function SurveyCard({
             onPress={() => onDelete(survey.id)}
             style={[
               styles.actionBtnSq,
-              { backgroundColor: "#FEE2E218", borderColor: "#FEE2E2" },
+              { backgroundColor: danger + "18", borderColor: danger + "35" },
             ]}
           >
-            <Feather name="trash-2" size={14} color="#EF4444" />
+            <Feather name="trash-2" size={14} color={danger} />
           </TouchableOpacity>
         </View>
       </View>
@@ -212,16 +216,22 @@ function CreateSurveyModal({
   visible,
   onClose,
   onSubmit,
-  theme,
-  textColor,
-  tint,
-  muted,
-  borderCol,
+  colors,
 }) {
-  const isDark = theme === "dark";
-  const inputBg = isDark ? "#252525" : "#F8FAFC";
-  const inputBorder = isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.1)";
-  const sheetBg = isDark ? "#141414" : "#FFFFFF";
+  const {
+    elevatedBg: sheetBg,
+    fieldBg: inputBg,
+    cardBg,
+    text: textColor,
+    tint,
+    tintText,
+    tintSoft,
+    muted,
+    borderCol,
+    borderStrong: inputBorder,
+    danger,
+    btnTextColor,
+  } = colors;
 
   const [title, setTitle] = useState("");
   const [desc, setDesc] = useState("");
@@ -399,9 +409,19 @@ function CreateSurveyModal({
               keyboardShouldPersistTaps="handled"
             >
               {!!error && (
-                <View style={styles.errorBanner}>
-                  <Feather name="alert-circle" size={14} color="#EF4444" />
-                  <Text style={styles.errorBannerText}>{error}</Text>
+                <View
+                  style={[
+                    styles.errorBanner,
+                    {
+                      backgroundColor: danger + "18",
+                      borderColor: danger + "35",
+                    },
+                  ]}
+                >
+                  <Feather name="alert-circle" size={14} color={danger} />
+                  <Text style={[styles.errorBannerText, { color: danger }]}>
+                    {error}
+                  </Text>
                 </View>
               )}
 
@@ -500,7 +520,7 @@ function CreateSurveyModal({
                   style={[
                     styles.questionBlock,
                     {
-                      backgroundColor: isDark ? "#111111" : "#F8FAFC",
+                      backgroundColor: inputBg,
                       borderColor: borderCol,
                     },
                   ]}
@@ -523,7 +543,7 @@ function CreateSurveyModal({
                     style={[
                       styles.input,
                       {
-                        backgroundColor: isDark ? "#1A1A1A" : "#fff",
+                        backgroundColor: cardBg,
                         borderColor: inputBorder,
                         color: textColor,
                         marginBottom: 10,
@@ -550,24 +570,20 @@ function CreateSurveyModal({
                             style={[
                               styles.qtypeChip,
                               {
-                                backgroundColor: active
-                                  ? tint + "20"
-                                  : isDark
-                                    ? "#252525"
-                                    : "#F1F5F9",
-                                borderColor: active ? tint : inputBorder,
+                                backgroundColor: active ? tintSoft : inputBg,
+                                borderColor: active ? tintText : inputBorder,
                               },
                             ]}
                           >
                             <Feather
                               name={QTYPE_ICONS[t]}
                               size={10}
-                              color={active ? tint : muted}
+                              color={active ? tintText : muted}
                             />
                             <Text
                               style={[
                                 styles.qtypeText,
-                                { color: active ? tint : muted },
+                                { color: active ? tintText : muted },
                               ]}
                             >
                               {QTYPE_LABELS[t]}
@@ -586,7 +602,7 @@ function CreateSurveyModal({
                             style={[
                               styles.optionInput,
                               {
-                                backgroundColor: isDark ? "#1A1A1A" : "#fff",
+                                backgroundColor: cardBg,
                                 borderColor: inputBorder,
                                 color: textColor,
                               },
@@ -642,7 +658,7 @@ function CreateSurveyModal({
                 style={[
                   styles.btnOutline,
                   {
-                    borderColor: isDark ? "rgba(255,255,255,0.15)" : "#E2E8F0",
+                    borderColor: inputBorder,
                   },
                 ]}
                 onPress={handleClose}
@@ -663,7 +679,7 @@ function CreateSurveyModal({
                 onPress={handleSubmit}
                 disabled={loading || !title.trim()}
               >
-                <Text style={[styles.btnPrimaryText, { color: isDark ? "#11181C" : "#fff" }]}>
+                <Text style={[styles.btnPrimaryText, { color: btnTextColor }]}>
                   {loading ? "Creating..." : "Create Survey"}
                 </Text>
               </TouchableOpacity>
@@ -757,14 +773,19 @@ function CreateSurveyModal({
 
 // --- Main Component ---
 export default function AdminSurveys() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const textColor = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
+  const colors = useThemeColors();
+  const {
+    bg,
+    cardBg,
+    text: textColor,
+    tint,
+    tintText,
+    tintSoft,
+    muted,
+    borderCol,
+    btnTextColor,
+    danger,
+  } = colors;
   const insets = useSafeAreaInsets();
 
   const [activeTab, setActiveTab] = useState("active");
@@ -772,7 +793,7 @@ export default function AdminSurveys() {
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
 
   const { toast, showError, showSuccess, hideToast } = useToast();
-  const { user, token, enabledFeatures } = useAppContext();
+  const { user, token } = useAppContext();
   const queryClient = useQueryClient();
   const surveysKey = queryKeys.admin.surveys(user?.communityId ?? "");
 
@@ -1008,14 +1029,14 @@ export default function AdminSurveys() {
                           {
                             backgroundColor: isActive
                               ? "rgba(255,255,255,0.25)"
-                              : tint + "20",
+                              : tintSoft,
                           },
                         ]}
                       >
                         <Text
                           style={[
                             styles.tabCountText,
-                            { color: isActive ? "#fff" : tint },
+                            { color: isActive ? btnTextColor : tintText },
                           ]}
                         >
                           {stats[t.key]}
@@ -1078,11 +1099,7 @@ export default function AdminSurveys() {
                   <SurveyCard
                     key={s.id}
                     survey={s}
-                    isDark={isDark}
-                    textColor={textColor}
-                    muted={muted}
-                    tint={tint}
-                    borderCol={borderCol}
+                    colors={colors}
                     onViewResults={handleViewResults}
                     onDelete={(id) => setDeleteConfirmId(id)}
                   />
@@ -1097,11 +1114,7 @@ export default function AdminSurveys() {
         visible={showCreateModal}
         onClose={() => setShowCreateModal(false)}
         onSubmit={(data) => createMutation.mutateAsync(data)}
-        theme={theme}
-        textColor={textColor}
-        tint={tint}
-        muted={muted}
-        borderCol={borderCol}
+        colors={colors}
       />
 
       <ConfirmModal
@@ -1109,7 +1122,7 @@ export default function AdminSurveys() {
         title="Delete Survey"
         message="This will permanently delete the survey and all responses. This cannot be undone."
         confirmLabel="Delete"
-        confirmColor="#EF4444"
+        confirmColor={danger}
         icon="trash-2"
         loading={deleteMutation.isPending}
         onConfirm={() => deleteMutation.mutate(deleteConfirmId)}
@@ -1397,13 +1410,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "#FEE2E2",
+    borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: 10,
     marginBottom: 14,
   },
-  errorBannerText: { fontSize: 13, color: "#991B1B", flex: 1 },
+  errorBannerText: { fontSize: 13, flex: 1 },
   inputGroup: { marginBottom: 16 },
   inputLabel: {
     fontSize: 11,

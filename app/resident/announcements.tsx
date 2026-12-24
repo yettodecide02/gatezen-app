@@ -1,5 +1,5 @@
 ﻿// @ts-nocheck
-import React, { useState } from "react";
+import { useState } from "react";
 import {
   ScrollView,
   Text,
@@ -12,8 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { useThemeColor } from "@/hooks/useThemeColor";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { useAppContext } from "@/contexts/AppContext";
 import { queryKeys } from "@/lib/queryKeys";
 import { fetchResidentAnnouncements } from "@/lib/queries/resident";
@@ -36,12 +35,6 @@ function timeAgo(date) {
   });
 }
 
-const PRIORITY_COLORS = {
-  HIGH: "#EF4444",
-  MEDIUM: "#F59E0B",
-  LOW: "#10B981",
-  NORMAL: "#3B82F6",
-};
 const PRIORITY_LABELS = {
   HIGH: "HIGH",
   MEDIUM: "MED",
@@ -50,18 +43,29 @@ const PRIORITY_LABELS = {
 };
 
 export default function Announcements() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const text = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
+  const {
+    bg,
+    cardBg,
+    text,
+    muted,
+    tintText,
+    tintSoft,
+    borderCol,
+    success,
+    warning,
+    danger,
+    info,
+  } = useThemeColors();
   const insets = useSafeAreaInsets();
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
+  const PRIORITY_COLORS = {
+    HIGH: danger,
+    MEDIUM: warning,
+    LOW: success,
+    NORMAL: info,
+  };
 
   const [expanded, setExpanded] = useState(null);
-  const { toast, showError, hideToast } = useToast();
+  const { toast, hideToast } = useToast();
   const { user, token } = useAppContext();
 
   const {
@@ -132,12 +136,12 @@ export default function Announcements() {
               width: 36,
               height: 36,
               borderRadius: 18,
-              backgroundColor: tint + "15",
+              backgroundColor: tintSoft,
               alignItems: "center",
               justifyContent: "center",
             }}
           >
-            <Feather name="refresh-cw" size={16} color={tint} />
+            <Feather name="refresh-cw" size={16} color={tintText} />
           </Pressable>
         </View>
       </View>
@@ -153,13 +157,13 @@ export default function Announcements() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => refetch()}
-            tintColor={tint}
+            tintColor={tintText}
           />
         }
       >
         {loading ? (
           <View style={{ alignItems: "center", paddingVertical: 40 }}>
-            <ActivityIndicator size="large" color={tint} />
+            <ActivityIndicator size="large" color={tintText} />
           </View>
         ) : announcements.length === 0 ? (
           <View style={{ alignItems: "center", paddingVertical: 50, gap: 8 }}>
@@ -168,12 +172,12 @@ export default function Announcements() {
                 width: 56,
                 height: 56,
                 borderRadius: 28,
-                backgroundColor: tint + "15",
+                backgroundColor: tintSoft,
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
-              <Feather name="bell-off" size={24} color={tint} />
+              <Feather name="bell-off" size={24} color={tintText} />
             </View>
             <Text style={{ fontSize: 16, fontWeight: "600", color: text }}>
               No Announcements

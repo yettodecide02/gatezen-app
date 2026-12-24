@@ -41,6 +41,7 @@ export default ({ config }) => ({
       favicon: "./assets/images/favicon.png",
     },
     plugins: [
+      "./plugins/withDisableBackup",
       "./plugins/withWebRTCFix",
       "./plugins/withIntercomCallNotifications",
       "expo-router",
@@ -50,7 +51,7 @@ export default ({ config }) => ({
           image: "./assets/images/splash-icon.png",
           imageWidth: 200,
           resizeMode: "contain",
-          backgroundColor: "#000000",
+          backgroundColor: "#FFFFFF",
         },
       ],
       "expo-web-browser",

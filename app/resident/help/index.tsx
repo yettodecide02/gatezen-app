@@ -1,5 +1,5 @@
 // @ts-nocheck
-import React, { useState } from "react";
+import { useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -15,8 +15,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useThemeColor } from "@/hooks/useThemeColor";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import Toast from "@/components/Toast";
 import { useToast } from "@/hooks/useToast";
 import { useAppContext } from "@/contexts/AppContext";
@@ -31,7 +30,6 @@ const FAQS = [
   { id: "6", question: "Where can I find community documents?", answer: "Visit the Documents page to view and download community policies, forms, and other important documents.", category: "Documents" },
 ];
 
-const TOPICS = ["General", "Account", "Payments", "Maintenance", "Bookings", "Visitors", "Documents"];
 const CONTACTS = [
   { title: "Community Guidelines", icon: "book-open", color: "#6366F1", action: "info" },
   { title: "Contact Support", icon: "message-square", color: "#10B981", action: "form" },
@@ -40,16 +38,9 @@ const CONTACTS = [
 ];
 
 export default function Help() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const text = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
+  const { bg, cardBg, fieldBg, text, muted, tint, tintText, tintSoft, borderCol } =
+    useThemeColors();
   const insets = useSafeAreaInsets();
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
-  const fieldBg = isDark ? "#111111" : "#F8FAFC";
 
   const { user, token } = useAppContext();
   const [searchQuery, setSearchQuery] = useState("");
@@ -152,19 +143,19 @@ export default function Help() {
             <View style={{ backgroundColor: cardBg, borderRadius: 14, borderWidth: 1, borderColor: borderCol, overflow: "hidden" }}>
               {filteredFAQs.map((faq, idx) => (
                 <Pressable key={faq.id} onPress={() => setExpandedFAQ(expandedFAQ === faq.id ? null : faq.id)}
-                  style={({ pressed }) => ({ padding: 14, backgroundColor: pressed ? (isDark ? "#222" : "#F8FAFC") : "transparent", borderTopWidth: idx > 0 ? 1 : 0, borderTopColor: borderCol })}>
+                  style={({ pressed }) => ({ padding: 14, backgroundColor: pressed ? fieldBg : "transparent", borderTopWidth: idx > 0 ? 1 : 0, borderTopColor: borderCol })}>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                    <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: tint + "15", alignItems: "center", justifyContent: "center" }}>
-                      <Text style={{ fontSize: 12, fontWeight: "700", color: tint }}>Q</Text>
+                    <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: tintSoft, alignItems: "center", justifyContent: "center" }}>
+                      <Text style={{ fontSize: 12, fontWeight: "700", color: tintText }}>Q</Text>
                     </View>
                     <Text style={{ flex: 1, fontSize: 14, fontWeight: "600", color: text }}>{faq.question}</Text>
                     <Feather name={expandedFAQ === faq.id ? "chevron-up" : "chevron-down"} size={15} color={muted} />
                   </View>
                   {expandedFAQ === faq.id && (
-                    <View style={{ marginTop: 10, marginLeft: 38, padding: 10, backgroundColor: tint + "08", borderRadius: 8 }}>
+                    <View style={{ marginTop: 10, marginLeft: 38, padding: 10, backgroundColor: tintSoft, borderRadius: 8 }}>
                       <Text style={{ fontSize: 13, color: text, lineHeight: 20 }}>{faq.answer}</Text>
-                      <View style={{ marginTop: 6, alignSelf: "flex-start", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, backgroundColor: tint + "20" }}>
-                        <Text style={{ fontSize: 10, fontWeight: "600", color: tint }}>{faq.category}</Text>
+                      <View style={{ marginTop: 6, alignSelf: "flex-start", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, backgroundColor: tintSoft }}>
+                        <Text style={{ fontSize: 10, fontWeight: "600", color: tintText }}>{faq.category}</Text>
                       </View>
                     </View>
                   )}

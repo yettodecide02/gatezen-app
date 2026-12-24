@@ -528,36 +528,93 @@ export default function Dashboard() {
           )}
 
           {/* Overview KPIs */}
-          {visibleStats.length > 0 && (
-            <View style={{ gap: 10 }}>
-              <Text
-                style={{
-                  fontSize: 12,
-                  fontWeight: "700",
-                  color: muted,
-                  letterSpacing: 0.7,
-                  textTransform: "uppercase",
-                }}
+          {visibleStats.length > 0 && (() => {
+            const useFeaturedThreeLayout =
+              visibleStats.length === 3 && statColumns === 2;
+            const effectiveStatColumns =
+              visibleStats.length < statColumns
+                ? visibleStats.length
+                : statColumns;
+
+            const renderStatCard = (s, horizontal = false) => (
+              <Pressable
+                key={s.key}
+                onPress={() => router.push(s.href)}
+                style={({ pressed }) => [
+                  cardShadow,
+                  {
+                    backgroundColor: cardBg,
+                    borderRadius: 16,
+                    borderWidth: 1,
+                    borderColor: borderCol,
+                    padding: isCompact ? 13 : 15,
+                    opacity: pressed ? 0.82 : 1,
+                    ...(horizontal
+                      ? {
+                          flexDirection: "row",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 12,
+                        }
+                      : {}),
+                  },
+                ]}
               >
-                Overview
-              </Text>
-              <ResponsiveGrid columns={statColumns} gap={10}>
-                {visibleStats.map((s) => (
-                  <Pressable
-                    key={s.key}
-                    onPress={() => router.push(s.href)}
-                    style={({ pressed }) => [
-                      cardShadow,
-                      {
-                        backgroundColor: cardBg,
-                        borderRadius: 16,
-                        borderWidth: 1,
-                        borderColor: borderCol,
-                        padding: isCompact ? 13 : 15,
-                        opacity: pressed ? 0.82 : 1,
-                      },
-                    ]}
-                  >
+                {horizontal ? (
+                  <>
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 12,
+                        flex: 1,
+                        minWidth: 0,
+                      }}
+                    >
+                      <View
+                        style={{
+                          width: 36,
+                          height: 36,
+                          borderRadius: 11,
+                          backgroundColor: s.color + "1A",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          flexShrink: 0,
+                        }}
+                      >
+                        <Feather name={s.icon} size={17} color={s.color} />
+                      </View>
+                      <Text
+                        style={{
+                          fontSize: 13.5,
+                          color: muted,
+                          fontWeight: "600",
+                          flexShrink: 1,
+                        }}
+                        numberOfLines={1}
+                        ellipsizeMode="tail"
+                      >
+                        {s.title}
+                      </Text>
+                    </View>
+                    {loading ? (
+                      <ActivityIndicator size="small" color={s.color} />
+                    ) : (
+                      <Text
+                        style={{
+                          fontSize: isCompact ? 22 : 25,
+                          fontWeight: "800",
+                          color: text,
+                          letterSpacing: -0.5,
+                        }}
+                        numberOfLines={1}
+                      >
+                        {s.value}
+                      </Text>
+                    )}
+                  </>
+                ) : (
+                  <>
                     <View
                       style={{
                         flexDirection: "row",
@@ -607,11 +664,41 @@ export default function Dashboard() {
                     >
                       {s.title}
                     </Text>
-                  </Pressable>
-                ))}
-              </ResponsiveGrid>
-            </View>
-          )}
+                  </>
+                )}
+              </Pressable>
+            );
+
+            return (
+              <View style={{ gap: 10 }}>
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: "700",
+                    color: muted,
+                    letterSpacing: 0.7,
+                    textTransform: "uppercase",
+                  }}
+                >
+                  Overview
+                </Text>
+                {useFeaturedThreeLayout ? (
+                  <View style={{ gap: 10 }}>
+                    {renderStatCard(visibleStats[0], true)}
+                    <ResponsiveGrid columns={2} gap={10}>
+                      {visibleStats.slice(1).map((s) => renderStatCard(s, false))}
+                    </ResponsiveGrid>
+                  </View>
+                ) : (
+                  <ResponsiveGrid columns={effectiveStatColumns} gap={10}>
+                    {visibleStats.map((s) =>
+                      renderStatCard(s, visibleStats.length === 1),
+                    )}
+                  </ResponsiveGrid>
+                )}
+              </View>
+            );
+          })()}
 
           {/* Quick Access Grid */}
           <View style={{ gap: 10 }}>

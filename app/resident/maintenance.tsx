@@ -1,5 +1,5 @@
 ﻿// @ts-nocheck
-import React, { useRef, useState } from "react";
+import { useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -15,8 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useThemeColor } from "@/hooks/useThemeColor";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { useAppContext } from "@/contexts/AppContext";
 import { queryKeys } from "@/lib/queryKeys";
 import {
@@ -27,14 +26,6 @@ import {
 import Toast from "@/components/Toast";
 import { useToast } from "@/hooks/useToast";
 
-const STATUS_CONF = {
-  SUBMITTED: { color: "#3B82F6", label: "SBMT" },
-  OPEN: { color: "#F59E0B", label: "OPEN" },
-  IN_PROGRESS: { color: "#8B5CF6", label: "PROG" },
-  RESOLVED: { color: "#10B981", label: "RESV" },
-  CANCELLED: { color: "#EF4444", label: "CNCL" },
-  CLOSED: { color: "#94A3B8", label: "CLSD" },
-};
 const CATEGORIES = [
   "General",
   "Electrical",
@@ -45,16 +36,33 @@ const CATEGORIES = [
 ];
 
 export default function Maintenance() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const text = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
+  const {
+    bg,
+    cardBg,
+    elevatedBg,
+    fieldBg,
+    text,
+    muted,
+    tint,
+    tintText,
+    tintSoft,
+    borderCol,
+    borderStrong,
+    btnTextColor,
+    success,
+    warning,
+    danger,
+    info,
+  } = useThemeColors();
   const insets = useSafeAreaInsets();
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
-  const fieldBg = isDark ? "#111111" : "#F8FAFC";
+  const STATUS_CONF = {
+    SUBMITTED: { color: info, label: "SBMT" },
+    OPEN: { color: warning, label: "OPEN" },
+    IN_PROGRESS: { color: "#8B5CF6", label: "PROG" },
+    RESOLVED: { color: success, label: "RESV" },
+    CANCELLED: { color: danger, label: "CNCL" },
+    CLOSED: { color: muted, label: "CLSD" },
+  };
 
   const [selected, setSelected] = useState(null);
   const [showNew, setShowNew] = useState(false);
@@ -77,7 +85,6 @@ export default function Maintenance() {
   const {
     data: tickets = [],
     isLoading: loading,
-    refetch: load,
   } = useQuery({
     queryKey: maintenanceKey,
     queryFn: () =>
@@ -233,7 +240,7 @@ export default function Maintenance() {
               {item.category} · {fmt(item.createdAt)}
             </Text>
             {item.comments?.length > 0 && (
-              <Text style={{ fontSize: 11, color: tint, marginTop: 2 }}>
+              <Text style={{ fontSize: 11, color: tintText, marginTop: 2 }}>
                 {item.comments.length} comment
                 {item.comments.length !== 1 ? "s" : ""}
               </Text>
@@ -292,8 +299,8 @@ export default function Maintenance() {
               backgroundColor: tint,
             }}
           >
-            <Feather name="plus" size={14} color="#fff" />
-            <Text style={{ fontSize: 13, fontWeight: "600", color: "#fff" }}>
+            <Feather name="plus" size={14} color={btnTextColor} />
+            <Text style={{ fontSize: 13, fontWeight: "600", color: btnTextColor }}>
               New
             </Text>
           </Pressable>
@@ -304,7 +311,7 @@ export default function Maintenance() {
         <View
           style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
         >
-          <ActivityIndicator size="large" color={tint} />
+          <ActivityIndicator size="large" color={tintText} />
         </View>
       ) : (
         <ScrollView
@@ -321,12 +328,12 @@ export default function Maintenance() {
                   width: 56,
                   height: 56,
                   borderRadius: 28,
-                  backgroundColor: "#8B5CF615",
+                  backgroundColor: tintSoft,
                   alignItems: "center",
                   justifyContent: "center",
                 }}
               >
-                <Feather name="tool" size={24} color="#8B5CF6" />
+                <Feather name="tool" size={24} color={tintText} />
               </View>
               <Text style={{ fontSize: 16, fontWeight: "600", color: text }}>
                 No Tickets
@@ -345,7 +352,7 @@ export default function Maintenance() {
                 }}
               >
                 <Text
-                  style={{ fontSize: 14, fontWeight: "600", color: "#fff" }}
+                  style={{ fontSize: 14, fontWeight: "600", color: btnTextColor }}
                 >
                   Create Ticket
                 </Text>
@@ -406,14 +413,14 @@ export default function Maintenance() {
         <KeyboardAvoidingView
           style={{
             flex: 1,
-            backgroundColor: "rgba(0,0,0,0.5)",
+            backgroundColor: "rgba(2,6,23,0.58)",
             justifyContent: "flex-end",
           }}
           behavior={Platform.select({ ios: "padding", android: "height" })}
         >
           <View
             style={{
-              backgroundColor: cardBg,
+              backgroundColor: elevatedBg,
               borderTopLeftRadius: 24,
               borderTopRightRadius: 24,
               padding: 20,
@@ -468,7 +475,7 @@ export default function Maintenance() {
                   backgroundColor: fieldBg,
                   borderRadius: 10,
                   borderWidth: 1,
-                  borderColor: titleErr ? "#EF4444" : borderCol,
+                  borderColor: titleErr ? danger : borderStrong,
                   paddingHorizontal: 12,
                   paddingVertical: 10,
                   fontSize: 14,
@@ -477,8 +484,8 @@ export default function Maintenance() {
               />
               {!!titleErr && (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 5 }}>
-                  <Feather name="alert-circle" size={12} color="#EF4444" />
-                  <Text style={{ fontSize: 12, color: "#EF4444" }}>{titleErr}</Text>
+                  <Feather name="alert-circle" size={12} color={danger} />
+                  <Text style={{ fontSize: 12, color: danger }}>{titleErr}</Text>
                 </View>
               )}
             </View>
@@ -508,14 +515,14 @@ export default function Maintenance() {
                       borderRadius: 20,
                       backgroundColor: category === c ? tint : fieldBg,
                       borderWidth: 1,
-                      borderColor: category === c ? tint : borderCol,
+                      borderColor: category === c ? tint : borderStrong,
                     }}
                   >
                     <Text
                       style={{
                         fontSize: 13,
                         fontWeight: "600",
-                        color: category === c ? "#fff" : muted,
+                        color: category === c ? btnTextColor : muted,
                       }}
                     >
                       {c}
@@ -546,7 +553,7 @@ export default function Maintenance() {
                   backgroundColor: fieldBg,
                   borderRadius: 10,
                   borderWidth: 1,
-                  borderColor: borderCol,
+                  borderColor: borderStrong,
                   paddingHorizontal: 12,
                   paddingVertical: 10,
                   fontSize: 14,
@@ -567,10 +574,10 @@ export default function Maintenance() {
               })}
             >
               {submitting ? (
-                <ActivityIndicator color="#fff" size="small" />
+                <ActivityIndicator color={btnTextColor} size="small" />
               ) : (
                 <Text
-                  style={{ fontSize: 15, fontWeight: "700", color: "#fff" }}
+                  style={{ fontSize: 15, fontWeight: "700", color: btnTextColor }}
                 >
                   Submit Request
                 </Text>
@@ -590,13 +597,13 @@ export default function Maintenance() {
         <View
           style={{
             flex: 1,
-            backgroundColor: "rgba(0,0,0,0.5)",
+            backgroundColor: "rgba(2,6,23,0.58)",
             justifyContent: "flex-end",
           }}
         >
           <View
             style={{
-              backgroundColor: cardBg,
+              backgroundColor: elevatedBg,
               borderTopLeftRadius: 24,
               borderTopRightRadius: 24,
               maxHeight: "88%",
@@ -673,11 +680,11 @@ export default function Maintenance() {
                     paddingHorizontal: 10,
                     paddingVertical: 4,
                     borderRadius: 8,
-                    backgroundColor: tint + "18",
+                    backgroundColor: tintSoft,
                   }}
                 >
                   <Text
-                    style={{ fontSize: 12, fontWeight: "600", color: tint }}
+                    style={{ fontSize: 12, fontWeight: "600", color: tintText }}
                   >
                     {selected?.category}
                   </Text>
@@ -713,7 +720,7 @@ export default function Maintenance() {
                     style={{
                       fontSize: 12,
                       fontWeight: "600",
-                      color: tint,
+                      color: tintText,
                       marginBottom: 3,
                     }}
                   >
@@ -738,7 +745,7 @@ export default function Maintenance() {
                     backgroundColor: fieldBg,
                     borderRadius: 10,
                     borderWidth: 1,
-                    borderColor: borderCol,
+                    borderColor: borderStrong,
                     paddingHorizontal: 12,
                     paddingVertical: 10,
                     fontSize: 14,
@@ -758,9 +765,9 @@ export default function Maintenance() {
                   }}
                 >
                   {addingComment ? (
-                    <ActivityIndicator size="small" color="#fff" />
+                    <ActivityIndicator size="small" color={btnTextColor} />
                   ) : (
-                    <Feather name="send" size={16} color="#fff" />
+                    <Feather name="send" size={16} color={btnTextColor} />
                   )}
                 </Pressable>
               </View>

@@ -1,5 +1,5 @@
 // @ts-nocheck
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -15,8 +15,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import axios from "axios";
 
 import Toast from "@/components/Toast";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { CallHistoryList } from "@/components/intercom/CallHistoryList";
+import { CallPermissionBanner } from "@/components/intercom/CallPermissionBanner";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { useToast } from "@/hooks/useToast";
 import { getCommunityId, getToken, getUser } from "@/lib/auth";
 import { config } from "@/lib/config";
@@ -64,16 +65,10 @@ function navigateToCall(opts: {
 }
 
 export default function ResidentIntercom() {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === "dark";
-  const bg = useThemeColor({}, "background");
-  const text = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
+  const { bg, cardBg, fieldBg, text, muted, tintText, borderCol } =
+    useThemeColors();
+  const tint = tintText;
   const insets = useSafeAreaInsets();
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
-  const fieldBg = isDark ? "#111111" : "#F8FAFC";
 
   const { toast, showError, hideToast } = useToast();
 
@@ -85,6 +80,7 @@ export default function ResidentIntercom() {
   const [loadingRes, setLoadingRes] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [query, setQuery] = useState("");
+  const [activeTab, setActiveTab] = useState<"contacts" | "history">("contacts");
 
   const loadData = useCallback(async () => {
     const [token, communityId, user] = await Promise.all([
@@ -193,7 +189,7 @@ export default function ResidentIntercom() {
         >
           <Feather name="arrow-left" size={18} color={text} />
         </Pressable>
-        <View>
+        <View style={{ flex: 1 }}>
           <Text style={{ fontSize: 20, fontWeight: "700", color: text }}>
             e-Intercom
           </Text>
@@ -203,6 +199,67 @@ export default function ResidentIntercom() {
         </View>
       </View>
 
+      {/* Segmented toggle: Contacts / Call History */}
+      <View
+        style={{
+          paddingHorizontal: 16,
+          paddingVertical: 10,
+          borderBottomWidth: 1,
+          borderBottomColor: borderCol,
+        }}
+      >
+        <View
+          style={{
+            flexDirection: "row",
+            backgroundColor: fieldBg,
+            borderRadius: 10,
+            padding: 3,
+            borderWidth: 1,
+            borderColor: borderCol,
+          }}
+        >
+          {(["contacts", "history"] as const).map((tab) => {
+            const active = activeTab === tab;
+            return (
+              <Pressable
+                key={tab}
+                onPress={() => setActiveTab(tab)}
+                style={{
+                  flex: 1,
+                  paddingVertical: 7,
+                  borderRadius: 8,
+                  backgroundColor: active ? cardBg : "transparent",
+                  alignItems: "center",
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 13,
+                    fontWeight: active ? "700" : "500",
+                    color: active ? text : muted,
+                  }}
+                >
+                  {tab === "contacts" ? "Contacts" : "Call History"}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      {activeTab === "history" ? (
+        <CallHistoryList
+          onCallBack={(peer, callType) =>
+            navigateToCall({
+              callType: callType === "G2R" ? "R2G" : callType,
+              peerId: peer.id,
+              peerName: peer.name,
+              peerUnit: peer.unitNumber ?? "",
+              peerBlock: peer.blockName ?? "",
+            })
+          }
+        />
+      ) : (
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -214,6 +271,8 @@ export default function ResidentIntercom() {
         }
         contentContainerStyle={{ padding: 16, gap: 20 }}
       >
+        <CallPermissionBanner />
+
         {/* ── R2G: Call Gatekeeper ─────────────────────────────────── */}
         <View>
           <Text
@@ -399,9 +458,7 @@ export default function ResidentIntercom() {
                       gap: 12,
                       borderTopWidth: idx > 0 ? 1 : 0,
                       borderTopColor: borderCol,
-                      backgroundColor: pressed
-                        ? isDark ? "#222" : "#F8FAFC"
-                        : "transparent",
+                      backgroundColor: pressed ? fieldBg : "transparent",
                     })}
                   >
                     <View
@@ -449,6 +506,7 @@ export default function ResidentIntercom() {
           )}
         </View>
       </ScrollView>
+      )}
 
       <Toast {...toast} onHide={hideToast} />
     </View>

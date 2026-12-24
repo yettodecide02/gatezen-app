@@ -1,6 +1,5 @@
 // @ts-nocheck
 import { Feather } from "@expo/vector-icons";
-import axios from "axios";
 import ResponsiveGrid from "@/components/ResponsiveGrid";
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
@@ -36,16 +35,29 @@ import {
 } from "@/lib/queries/admin";
 
 // ─── Helpers ───────────────────────────────────
-function getStatusPill(status: string) {
+function getStatusPill(status: string, colors: ReturnType<typeof useThemeColors>) {
   const s = status?.toUpperCase();
   if (s === "CONFIRMED" || s === "APPROVED" || s === "RESOLVED")
-    return { bg: "#D1FAE5", text: "#065F46" };
+    return {
+      bg: colors.success + "1F",
+      text: colors.isDark ? colors.success : "#065F46",
+    };
   if (s === "PENDING" || s === "SUBMITTED")
-    return { bg: "#FEF3C7", text: "#92400E" };
+    return {
+      bg: colors.warning + "1F",
+      text: colors.isDark ? colors.warning : "#92400E",
+    };
   if (s === "CANCELLED" || s === "REJECTED" || s === "OVERDUE")
-    return { bg: "#FEE2E2", text: "#991B1B" };
-  if (s === "IN_PROGRESS") return { bg: "#DBEAFE", text: "#1E40AF" };
-  return { bg: "#F3F4F6", text: "#374151" };
+    return {
+      bg: colors.danger + "1F",
+      text: colors.isDark ? colors.danger : "#991B1B",
+    };
+  if (s === "IN_PROGRESS")
+    return {
+      bg: colors.info + "1F",
+      text: colors.isDark ? colors.info : "#1E40AF",
+    };
+  return { bg: colors.muted + "1F", text: colors.muted };
 }
 
 // ─── Stat Card ───────────────────────────────
@@ -55,13 +67,13 @@ function StatCard({
   value,
   hint,
   accentColor,
-  theme,
+  cardBg,
+  borderCol,
   textColor,
   muted,
   onPress,
   style,
 }) {
-  const isDark = theme === "dark";
   const Wrapper = onPress ? TouchableOpacity : View;
   return (
     <Wrapper
@@ -70,8 +82,8 @@ function StatCard({
       style={[
         styles.statCard,
         {
-          backgroundColor: isDark ? "#161B22" : "#FFFFFF",
-          borderColor: isDark ? "rgba(240,246,252,0.09)" : "rgba(15,23,42,0.08)",
+          backgroundColor: cardBg,
+          borderColor: borderCol,
         },
         style,
       ]}
@@ -114,15 +126,25 @@ function StatCard({
 }
 
 // ─── Action Tile ─────────────────────────────
-function ActionTile({ icon, label, desc, color, onPress, theme, style }) {
-  const isDark = theme === "dark";
+function ActionTile({
+  icon,
+  label,
+  desc,
+  color,
+  onPress,
+  cardBg,
+  borderCol,
+  textColor,
+  muted,
+  style,
+}) {
   return (
     <TouchableOpacity
       style={[
         styles.actionTile,
         {
-          backgroundColor: isDark ? "#161B22" : "#FFFFFF",
-          borderColor: isDark ? "rgba(240,246,252,0.09)" : "rgba(15,23,42,0.08)",
+          backgroundColor: cardBg,
+          borderColor: borderCol,
         },
         style,
       ]}
@@ -133,20 +155,14 @@ function ActionTile({ icon, label, desc, color, onPress, theme, style }) {
         <Feather name={icon} size={21} color={color} />
       </View>
       <Text
-        style={[
-          styles.actionTileLabel,
-          { color: isDark ? "#F8FAFC" : "#0F172A" },
-        ]}
+        style={[styles.actionTileLabel, { color: textColor }]}
         numberOfLines={1}
         ellipsizeMode="tail"
       >
         {label}
       </Text>
       <Text
-        style={[
-          styles.actionTileDesc,
-          { color: isDark ? "#94A3B8" : "#64748B" },
-        ]}
+        style={[styles.actionTileDesc, { color: muted }]}
         numberOfLines={1}
         ellipsizeMode="tail"
       >
@@ -175,20 +191,23 @@ function SectionHeader({ icon, title, onSeeAll, tint, textColor }) {
 }
 
 // ─── Announcement Modal ───────────────────────
-function AnnouncementModal({
-  visible,
-  onClose,
-  onSubmit,
-  theme,
-  textColor,
-  tint,
-}) {
+function AnnouncementModal({ visible, onClose, onSubmit, colors }) {
+  const {
+    elevatedBg,
+    fieldBg,
+    text: textColor,
+    muted,
+    tint,
+    borderCol,
+    borderStrong,
+    danger,
+    btnTextColor,
+  } = colors;
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [titleErr, setTitleErr] = useState("");
   const [contentErr, setContentErr] = useState("");
-  const isDark = theme === "dark";
 
   const handleSubmit = () => {
     let valid = true;
@@ -219,8 +238,8 @@ function AnnouncementModal({
   };
 
   const inputStyle = {
-    backgroundColor: isDark ? "#252525" : "#F8FAFC",
-    borderColor: isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.1)",
+    backgroundColor: fieldBg,
+    borderColor: borderStrong,
     color: textColor,
   };
 
@@ -231,32 +250,16 @@ function AnnouncementModal({
           behavior={Platform.OS === "ios" ? "padding" : "height"}
           style={{ width: "100%" }}
         >
-          <View
-            style={[
-              styles.modal,
-              { backgroundColor: isDark ? "#1A1A1A" : "#FFFFFF" },
-            ]}
-          >
+          <View style={[styles.modal, { backgroundColor: elevatedBg }]}>
             <View style={styles.modalHandle} />
             <View
-              style={[
-                styles.modalHeader,
-                {
-                  borderBottomColor: isDark
-                    ? "rgba(255,255,255,0.06)"
-                    : "rgba(0,0,0,0.06)",
-                },
-              ]}
+              style={[styles.modalHeader, { borderBottomColor: borderCol }]}
             >
               <Text style={[styles.modalTitle, { color: textColor }]}>
                 New Announcement
               </Text>
               <TouchableOpacity onPress={onClose} style={styles.modalClose}>
-                <Feather
-                  name="x"
-                  size={20}
-                  color={isDark ? "#94A3B8" : "#64748B"}
-                />
+                <Feather name="x" size={20} color={muted} />
               </TouchableOpacity>
             </View>
             <ScrollView
@@ -264,90 +267,61 @@ function AnnouncementModal({
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
-              <Text
-                style={[
-                  styles.inputLabel,
-                  { color: isDark ? "#94A3B8" : "#64748B" },
-                ]}
-              >
-                TITLE
-              </Text>
+              <Text style={[styles.inputLabel, { color: muted }]}>TITLE</Text>
               <TextInput
                 style={[
-                styles.input,
-                inputStyle,
-                titleErr ? { borderColor: "#EF4444" } : null,
-              ]}
+                  styles.input,
+                  inputStyle,
+                  titleErr ? { borderColor: danger } : null,
+                ]}
                 value={title}
                 onChangeText={(v) => {
-                setTitle(v);
-                if (titleErr) setTitleErr("");
-              }}
+                  setTitle(v);
+                  if (titleErr) setTitleErr("");
+                }}
                 placeholder="Announcement title"
-                placeholderTextColor={isDark ? "#4B5563" : "#9CA3AF"}
+                placeholderTextColor={muted}
               />
-            {!!titleErr && (
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 5 }}>
-                <Feather name="alert-circle" size={12} color="#EF4444" />
-                <Text style={{ fontSize: 12, color: "#EF4444" }}>{titleErr}</Text>
-              </View>
-            )}
+              {!!titleErr && (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 5 }}>
+                  <Feather name="alert-circle" size={12} color={danger} />
+                  <Text style={{ fontSize: 12, color: danger }}>{titleErr}</Text>
+                </View>
+              )}
               <Text
-                style={[
-                  styles.inputLabel,
-                  { color: isDark ? "#94A3B8" : "#64748B", marginTop: 14 },
-                ]}
+                style={[styles.inputLabel, { color: muted, marginTop: 14 }]}
               >
                 CONTENT
               </Text>
               <TextInput
                 style={[
-                styles.textarea,
-                inputStyle,
-                contentErr ? { borderColor: "#EF4444" } : null,
-              ]}
+                  styles.textarea,
+                  inputStyle,
+                  contentErr ? { borderColor: danger } : null,
+                ]}
                 value={content}
                 onChangeText={(v) => {
-                setContent(v);
-                if (contentErr) setContentErr("");
-              }}
+                  setContent(v);
+                  if (contentErr) setContentErr("");
+                }}
                 placeholder="Write your announcement..."
-                placeholderTextColor={isDark ? "#4B5563" : "#9CA3AF"}
+                placeholderTextColor={muted}
                 multiline
                 numberOfLines={4}
               />
-            {!!contentErr && (
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 5 }}>
-                <Feather name="alert-circle" size={12} color="#EF4444" />
-                <Text style={{ fontSize: 12, color: "#EF4444" }}>{contentErr}</Text>
-              </View>
-            )}
+              {!!contentErr && (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 5 }}>
+                  <Feather name="alert-circle" size={12} color={danger} />
+                  <Text style={{ fontSize: 12, color: danger }}>{contentErr}</Text>
+                </View>
+              )}
             </ScrollView>
-            <View
-              style={[
-                styles.modalFooter,
-                {
-                  borderTopColor: isDark
-                    ? "rgba(255,255,255,0.06)"
-                    : "rgba(0,0,0,0.06)",
-                },
-              ]}
-            >
+            <View style={[styles.modalFooter, { borderTopColor: borderCol }]}>
               <TouchableOpacity
-                style={[
-                  styles.btnOutline,
-                  {
-                    borderColor: isDark ? "rgba(255,255,255,0.15)" : "#E2E8F0",
-                  },
-                ]}
+                style={[styles.btnOutline, { borderColor: borderStrong }]}
                 onPress={onClose}
               >
-                <Text
-                  style={[
-                    styles.btnOutlineText,
-                    { color: isDark ? "#94A3B8" : "#64748B" },
-                  ]}
-                >
+                <Text style={[styles.btnOutlineText, { color: muted }]}>
                   Cancel
                 </Text>
               </TouchableOpacity>
@@ -360,9 +334,11 @@ function AnnouncementModal({
                 disabled={isSubmitting}
               >
                 {isSubmitting ? (
-                  <ActivityIndicator size="small" color="#ffffff" />
+                  <ActivityIndicator size="small" color={btnTextColor} />
                 ) : (
-                  <Text style={styles.btnPrimaryText}>Publish</Text>
+                  <Text style={[styles.btnPrimaryText, { color: btnTextColor }]}>
+                    Publish
+                  </Text>
                 )}
               </TouchableOpacity>
             </View>
@@ -374,19 +350,23 @@ function AnnouncementModal({
 }
 
 export default function AdminDashboard() {
+  const colors = useThemeColors();
   const {
-    theme,
-    isDark,
     bg,
     surface,
     cardBg,
+    fieldBg,
     text: textColor,
     muted,
     tint,
     tintText,
     tintSoft,
     borderCol,
-  } = useThemeColors();
+    success,
+    warning,
+    danger,
+    info,
+  } = colors;
   const {
     contentMaxWidth,
     horizontalPadding,
@@ -453,7 +433,7 @@ export default function AdminDashboard() {
         `Resident ${action === "approve" ? "approved" : "rejected"} successfully.`,
       );
       queryClient.invalidateQueries({ queryKey: dashKey });
-    } catch (error) {
+    } catch {
       showError(`Failed to ${action} resident. Please try again.`);
     } finally {
       setActionLoading((prev) => ({ ...prev, [`${userId}_${action}`]: false }));
@@ -463,8 +443,6 @@ export default function AdminDashboard() {
   const handleRefresh = () => {
     refetch();
   };
-
-  const handleLogout = () => setShowLogoutConfirm(true);
 
   const confirmLogout = async () => {
     setLoggingOut(true);
@@ -512,11 +490,11 @@ export default function AdminDashboard() {
           ]}
         >
           <View style={styles.headerLeft}>
-            <View style={[styles.adminBadge, { backgroundColor: tint }]}>
+            <View style={[styles.adminBadge, { backgroundColor: tintSoft }]}>
               <Feather
                 name="shield"
                 size={18}
-                color={isDark ? "#11181C" : "#ffffff"}
+                color={tintText}
               />
             </View>
             <View>
@@ -610,7 +588,8 @@ export default function AdminDashboard() {
               value={`₹${kpis.totalDue.toLocaleString()}`}
               hint="Pending + overdue"
               accentColor="#6366F1"
-              theme={theme}
+              cardBg={cardBg}
+              borderCol={borderCol}
               textColor={textColor}
               muted={muted}
             />
@@ -619,8 +598,9 @@ export default function AdminDashboard() {
               title="Open Issues"
               value={kpis.openMaint}
               hint="Need attention"
-              accentColor="#F59E0B"
-              theme={theme}
+              accentColor={warning}
+              cardBg={cardBg}
+              borderCol={borderCol}
               textColor={textColor}
               muted={muted}
               onPress={() => router.push("/admin/maintenance")}
@@ -631,7 +611,8 @@ export default function AdminDashboard() {
               value={kpis.cancelledBookings}
               hint="Bookings today"
               accentColor="#06B6D4"
-              theme={theme}
+              cardBg={cardBg}
+              borderCol={borderCol}
               textColor={textColor}
               muted={muted}
               onPress={() => router.push("/admin/bookings")}
@@ -642,7 +623,8 @@ export default function AdminDashboard() {
               value={pendingRequests.length}
               hint="Resident requests"
               accentColor="#8B5CF6"
-              theme={theme}
+              cardBg={cardBg}
+              borderCol={borderCol}
               textColor={textColor}
               muted={muted}
               onPress={() => router.push("/admin/residents")}
@@ -659,7 +641,7 @@ export default function AdminDashboard() {
             <SectionHeader
               icon="grid"
               title="Quick Actions"
-              tint={tint}
+              tint={tintText}
               textColor={textColor}
             />
             <ResponsiveGrid columns={actionColumns} gap={10}>
@@ -669,7 +651,10 @@ export default function AdminDashboard() {
                 desc="Settings & config"
                 color="#6366F1"
                 onPress={() => router.push("/admin/communityConfig")}
-                theme={theme}
+                cardBg={cardBg}
+                borderCol={borderCol}
+                textColor={textColor}
+                muted={muted}
               />
               <ActionTile
                 icon="grid"
@@ -677,7 +662,10 @@ export default function AdminDashboard() {
                 desc="Structure"
                 color="#06B6D4"
                 onPress={() => router.push("/admin/blocksandunits")}
-                theme={theme}
+                cardBg={cardBg}
+                borderCol={borderCol}
+                textColor={textColor}
+                muted={muted}
               />
               <ActionTile
                 icon="shield"
@@ -685,7 +673,10 @@ export default function AdminDashboard() {
                 desc="Gatekeepers"
                 color="#8B5CF6"
                 onPress={() => router.push("/admin/staffmanagement")}
-                theme={theme}
+                cardBg={cardBg}
+                borderCol={borderCol}
+                textColor={textColor}
+                muted={muted}
               />
               {enabledFeatures.includes("VISITOR_MANAGEMENT") && (
                 <ActionTile
@@ -694,7 +685,10 @@ export default function AdminDashboard() {
                   desc="Visitor log"
                   color="#F59E0B"
                   onPress={() => router.push("/admin/visitorlog")}
-                  theme={theme}
+                  cardBg={cardBg}
+                  borderCol={borderCol}
+                  textColor={textColor}
+                  muted={muted}
                 />
               )}
               {showAllActions &&
@@ -705,7 +699,10 @@ export default function AdminDashboard() {
                     desc="Post notices"
                     color="#F97316"
                     onPress={() => router.push("/admin/notice-board")}
-                    theme={theme}
+                    cardBg={cardBg}
+                    borderCol={borderCol}
+                    textColor={textColor}
+                    muted={muted}
                   />
                 )}
               {showAllActions && enabledFeatures.includes("SURVEYS") && (
@@ -715,7 +712,10 @@ export default function AdminDashboard() {
                   desc="Create & review"
                   color="#10B981"
                   onPress={() => router.push("/admin/surveys")}
-                  theme={theme}
+                  cardBg={cardBg}
+                  borderCol={borderCol}
+                  textColor={textColor}
+                  muted={muted}
                 />
               )}
               {showAllActions &&
@@ -726,7 +726,10 @@ export default function AdminDashboard() {
                     desc="Election polls"
                     color="#8B5CF6"
                     onPress={() => router.push("/admin/election-polls")}
-                    theme={theme}
+                    cardBg={cardBg}
+                    borderCol={borderCol}
+                    textColor={textColor}
+                    muted={muted}
                   />
                 )}
               {showAllActions &&
@@ -737,7 +740,10 @@ export default function AdminDashboard() {
                     desc="Approve vehicles"
                     color="#0EA5E9"
                     onPress={() => router.push("/admin/vehicles")}
-                    theme={theme}
+                    cardBg={cardBg}
+                    borderCol={borderCol}
+                    textColor={textColor}
+                    muted={muted}
                   />
                 )}
               {showAllActions &&
@@ -748,7 +754,10 @@ export default function AdminDashboard() {
                     desc="Manage spots"
                     color="#EC4899"
                     onPress={() => router.push("/admin/parking")}
-                    theme={theme}
+                    cardBg={cardBg}
+                    borderCol={borderCol}
+                    textColor={textColor}
+                    muted={muted}
                   />
                 )}
               {showAllActions &&
@@ -759,7 +768,10 @@ export default function AdminDashboard() {
                     desc="Schedule & RSVP"
                     color="#22C55E"
                     onPress={() => router.push("/admin/meetings")}
-                    theme={theme}
+                    cardBg={cardBg}
+                    borderCol={borderCol}
+                    textColor={textColor}
+                    muted={muted}
                   />
                 )}
             </ResponsiveGrid>
@@ -777,7 +789,7 @@ export default function AdminDashboard() {
                   styles.expandActionsBtn,
                   {
                     borderColor: borderCol,
-                    backgroundColor: isDark ? "#252525" : "#F8FAFC",
+                    backgroundColor: fieldBg,
                   },
                 ]}
               >
@@ -843,10 +855,10 @@ export default function AdminDashboard() {
                     <View
                       style={[
                         styles.avatar,
-                        { backgroundColor: isDark ? "#252525" : "#EEF2FF" },
+                        { backgroundColor: tintSoft },
                       ]}
                     >
-                      <Text style={[styles.avatarText, { color: "#6366F1" }]}>
+                      <Text style={[styles.avatarText, { color: tintText }]}>
                         {initials}
                       </Text>
                     </View>
@@ -863,8 +875,8 @@ export default function AdminDashboard() {
                         style={[
                           styles.iconBtn,
                           {
-                            backgroundColor: "#D1FAE520",
-                            borderColor: "#6EE7B7",
+                            backgroundColor: success + "1F",
+                            borderColor: success + "50",
                           },
                           actionLoading[`${request.id}_approve`] && {
                             opacity: 0.5,
@@ -879,17 +891,17 @@ export default function AdminDashboard() {
                         }
                       >
                         {actionLoading[`${request.id}_approve`] ? (
-                          <ActivityIndicator size="small" color="#10B981" />
+                          <ActivityIndicator size="small" color={success} />
                         ) : (
-                          <Feather name="check" size={14} color="#10B981" />
+                          <Feather name="check" size={14} color={success} />
                         )}
                       </TouchableOpacity>
                       <TouchableOpacity
                         style={[
                           styles.iconBtn,
                           {
-                            backgroundColor: "#FEE2E220",
-                            borderColor: "#FCA5A5",
+                            backgroundColor: danger + "1F",
+                            borderColor: danger + "50",
                           },
                           actionLoading[`${request.id}_reject`] && {
                             opacity: 0.5,
@@ -904,9 +916,9 @@ export default function AdminDashboard() {
                         }
                       >
                         {actionLoading[`${request.id}_reject`] ? (
-                          <ActivityIndicator size="small" color="#EF4444" />
+                          <ActivityIndicator size="small" color={danger} />
                         ) : (
-                          <Feather name="x" size={14} color="#EF4444" />
+                          <Feather name="x" size={14} color={danger} />
                         )}
                       </TouchableOpacity>
                     </View>
@@ -935,14 +947,14 @@ export default function AdminDashboard() {
                 style={[
                   styles.createBtn,
                   {
-                    backgroundColor: isDark ? "#252525" : "#F8FAFC",
+                    backgroundColor: fieldBg,
                     borderColor: borderCol,
                   },
                 ]}
                 onPress={() => setShowAnnouncementModal(true)}
               >
-                <Feather name="plus" size={14} color={tint} />
-                <Text style={[styles.createBtnText, { color: tint }]}>
+                <Feather name="plus" size={14} color={tintText} />
+                <Text style={[styles.createBtnText, { color: tintText }]}>
                   New Announcement
                 </Text>
               </TouchableOpacity>
@@ -1026,7 +1038,7 @@ export default function AdminDashboard() {
                     </View>
                   );
                 return open.slice(0, 5).map((item, idx) => {
-                  const pill = getStatusPill(item.status);
+                  const pill = getStatusPill(item.status, colors);
                   return (
                     <View
                       key={item.id}
@@ -1041,10 +1053,10 @@ export default function AdminDashboard() {
                       <View
                         style={[
                           styles.iconCircle,
-                          { backgroundColor: "#FEF3C7" },
+                          { backgroundColor: warning + "1A" },
                         ]}
                       >
-                        <Feather name="tool" size={14} color="#D97706" />
+                        <Feather name="tool" size={14} color={warning} />
                       </View>
                       <View style={styles.listInfo}>
                         <Text
@@ -1098,7 +1110,7 @@ export default function AdminDashboard() {
                 </View>
               ) : (
                 bookings.slice(0, 5).map((booking, idx) => {
-                  const pill = getStatusPill(booking.status);
+                  const pill = getStatusPill(booking.status, colors);
                   return (
                     <View
                       key={booking.id}
@@ -1113,10 +1125,10 @@ export default function AdminDashboard() {
                       <View
                         style={[
                           styles.iconCircle,
-                          { backgroundColor: "#DBEAFE" },
+                          { backgroundColor: info + "1A" },
                         ]}
                       >
-                        <Feather name="calendar" size={14} color="#2563EB" />
+                        <Feather name="calendar" size={14} color={info} />
                       </View>
                       <View style={styles.listInfo}>
                         <Text
@@ -1147,9 +1159,7 @@ export default function AdminDashboard() {
         visible={showAnnouncementModal}
         onClose={() => setShowAnnouncementModal(false)}
         onSubmit={handleCreateAnnouncement}
-        theme={theme}
-        textColor={textColor}
-        tint={tint}
+        colors={colors}
       />
       <ConfirmModal
         visible={showLogoutConfirm}
@@ -1216,7 +1226,6 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   // Stats
-  statsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   statCard: {
     flexGrow: 1,
     flexBasis: "45%",
@@ -1250,7 +1259,6 @@ const styles = StyleSheet.create({
   seeAllBtn: { flexDirection: "row", alignItems: "center", gap: 2 },
   seeAllText: { fontSize: 13, fontWeight: "500" },
   // Actions grid
-  actionsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   actionTile: {
     flexGrow: 1,
     flexBasis: "45%",

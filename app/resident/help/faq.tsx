@@ -1,21 +1,13 @@
 ﻿// @ts-nocheck
-import React from "react";
 import { View, Text, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { useThemeColors } from "@/hooks/useThemeColors";
 
 export default function FAQScreen() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const text = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
+  const { bg, text, muted, tintText, tintSoft, borderCol } = useThemeColors();
   const insets = useSafeAreaInsets();
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
 
   return (
     <View style={{ flex: 1, backgroundColor: bg }}>
@@ -29,8 +21,8 @@ export default function FAQScreen() {
           <Feather name="help-circle" size={32} color="#F59E0B" />
         </View>
         <Text style={{ fontSize: 22, fontWeight: "700", color: text, textAlign: "center" }}>FAQ</Text>
-        <View style={{ paddingHorizontal: 14, paddingVertical: 6, borderRadius: 20, backgroundColor: tint + "15" }}>
-          <Text style={{ fontSize: 12, fontWeight: "700", color: tint }}>Coming Soon</Text>
+        <View style={{ paddingHorizontal: 14, paddingVertical: 6, borderRadius: 20, backgroundColor: tintSoft }}>
+          <Text style={{ fontSize: 12, fontWeight: "700", color: tintText }}>Coming Soon</Text>
         </View>
         <Text style={{ fontSize: 14, color: muted, textAlign: "center", lineHeight: 20 }}>Browse frequently asked questions and answers. Coming soon.</Text>
       </View>

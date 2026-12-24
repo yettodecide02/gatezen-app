@@ -18,8 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import ConfirmModal from "@/components/ConfirmModal";
 import Toast from "@/components/Toast";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { useToast } from "@/hooks/useToast";
 import { useAppContext } from "@/contexts/AppContext";
 import { queryKeys } from "@/lib/queryKeys";
@@ -123,7 +122,7 @@ function NoticeCard({
         <View
           style={[
             styles.noticeCatIcon,
-            { backgroundColor: isDark ? cfg.darkBg : cfg.bg },
+            { backgroundColor: cfg.color + "1F" },
           ]}
         >
           <Feather name={cfg.icon} size={13} color={cfg.color} />
@@ -140,7 +139,7 @@ function NoticeCard({
               <View
                 style={[
                   styles.pinnedBadge,
-                  { backgroundColor: isDark ? cfg.darkBg : cfg.bg },
+                  { backgroundColor: cfg.color + "1F" },
                 ]}
               >
                 <Feather name="bookmark" size={8} color={cfg.color} />
@@ -154,7 +153,7 @@ function NoticeCard({
             <View
               style={[
                 styles.catPill,
-                { backgroundColor: isDark ? cfg.darkBg : cfg.bg },
+                { backgroundColor: cfg.color + "1F" },
               ]}
             >
               <Text style={[styles.catPillText, { color: cfg.color }]}>
@@ -192,16 +191,18 @@ function PostNoticeModal({
   visible,
   onClose,
   onSubmit,
-  theme,
   textColor,
   tint,
   muted,
   borderCol,
 }) {
-  const isDark = theme === "dark";
-  const inputBg = isDark ? "#252525" : "#F8FAFC";
-  const inputBorder = isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.1)";
-  const sheetBg = isDark ? "#141414" : "#FFFFFF";
+  const {
+    elevatedBg: sheetBg,
+    fieldBg: inputBg,
+    borderStrong: inputBorder,
+    info,
+    btnTextColor,
+  } = useThemeColors();
 
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
@@ -321,12 +322,8 @@ function PostNoticeModal({
                         styles.catOption,
                         {
                           backgroundColor: active
-                            ? isDark
-                              ? cfg.darkBg
-                              : cfg.bg
-                            : isDark
-                              ? "#252525"
-                              : "#F8FAFC",
+                            ? cfg.color + "1F"
+                            : inputBg,
                           borderColor: active ? cfg.color : inputBorder,
                         },
                       ]}
@@ -386,7 +383,7 @@ function PostNoticeModal({
               style={[
                 styles.pinRow,
                 {
-                  backgroundColor: isDark ? "#252525" : "#F8FAFC",
+                  backgroundColor: inputBg,
                   borderColor: inputBorder,
                 },
               ]}
@@ -395,18 +392,14 @@ function PostNoticeModal({
                 style={[
                   styles.pinIconWrap,
                   {
-                    backgroundColor: pinned
-                      ? "#3B82F620"
-                      : isDark
-                        ? "#1A1A1A"
-                        : "#EEF2FF",
+                    backgroundColor: pinned ? info + "20" : borderCol,
                   },
                 ]}
               >
                 <Feather
                   name="bookmark"
                   size={14}
-                  color={pinned ? "#3B82F6" : muted}
+                  color={pinned ? info : muted}
                 />
               </View>
               <View style={{ flex: 1 }}>
@@ -421,11 +414,7 @@ function PostNoticeModal({
                 style={[
                   styles.toggleTrack,
                   {
-                    backgroundColor: pinned
-                      ? "#3B82F6"
-                      : isDark
-                        ? "#3A3A3A"
-                        : "#D1D5DB",
+                    backgroundColor: pinned ? info : borderCol,
                   },
                 ]}
               >
@@ -443,7 +432,7 @@ function PostNoticeModal({
             <TouchableOpacity
               style={[
                 styles.btnOutline,
-                { borderColor: isDark ? "rgba(255,255,255,0.15)" : "#E2E8F0" },
+                { borderColor: inputBorder },
               ]}
               onPress={handleClose}
             >
@@ -464,7 +453,7 @@ function PostNoticeModal({
               onPress={handleSubmit}
               disabled={loading || !title.trim() || !content.trim()}
             >
-              <Text style={styles.btnPrimaryText}>
+              <Text style={[styles.btnPrimaryText, { color: btnTextColor }]}>
                 {loading ? "Posting..." : "Post Notice"}
               </Text>
             </TouchableOpacity>
@@ -477,14 +466,8 @@ function PostNoticeModal({
 
 // --- Main Component ---
 export default function NoticeBoard() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const textColor = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
+  const { isDark, bg, cardBg, text: textColor, tint, muted, borderCol } =
+    useThemeColors();
   const insets = useSafeAreaInsets();
 
   const [activeFilter, setActiveFilter] = useState("ALL");
@@ -748,7 +731,6 @@ export default function NoticeBoard() {
         visible={showPostModal}
         onClose={() => setShowPostModal(false)}
         onSubmit={handlePost}
-        theme={theme}
         textColor={textColor}
         tint={tint}
         muted={muted}
@@ -804,15 +786,6 @@ const styles = StyleSheet.create({
   },
   headerTitle: { fontSize: 20, fontWeight: "700", letterSpacing: -0.3 },
   headerSub: { fontSize: 12, marginTop: 1 },
-  headerBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 12,
-  },
-  headerBtnText: { fontSize: 13, fontWeight: "600", color: "#ffffff" },
   filterWrap: { borderBottomWidth: 1 },
   filterScroll: { paddingHorizontal: 16, paddingVertical: 10, gap: 8 },
   filterTab: {
@@ -849,15 +822,6 @@ const styles = StyleSheet.create({
   },
   summaryValue: { fontSize: 22, fontWeight: "700", letterSpacing: -0.5 },
   summaryLabel: { fontSize: 12, fontWeight: "500", marginTop: 1 },
-  newBtnInline: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-  },
-  newBtnInlineText: { fontSize: 13, fontWeight: "600" },
   sectionRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -873,16 +837,6 @@ const styles = StyleSheet.create({
   },
   emptyTitle: { fontSize: 16, fontWeight: "600", marginTop: 4 },
   emptyDesc: { fontSize: 13, textAlign: "center" },
-  emptyCreateBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 12,
-    marginTop: 8,
-  },
-  emptyCreateBtnText: { fontSize: 13, fontWeight: "600", color: "#ffffff" },
   // Notice card
   noticeCard: {
     borderRadius: 14,
@@ -932,14 +886,6 @@ const styles = StyleSheet.create({
   metaText: { fontSize: 11 },
   noticeContent: { fontSize: 13, lineHeight: 20 },
   readMore: { fontSize: 12, fontWeight: "600" },
-  delBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   // Modal — exactly matching announcements.tsx
   modalOverlay: {
     flex: 1,
@@ -1008,13 +954,15 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "#FEE2E2",
+    backgroundColor: "rgba(239, 68, 68, 0.12)",
+    borderWidth: 1,
+    borderColor: "rgba(239, 68, 68, 0.25)",
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: 10,
     marginBottom: 14,
   },
-  errorBannerText: { fontSize: 13, color: "#991B1B", flex: 1 },
+  errorBannerText: { fontSize: 13, color: "#EF4444", flex: 1 },
   inputGroup: { marginBottom: 16 },
   inputLabel: {
     fontSize: 11,

@@ -1,5 +1,5 @@
 ﻿// @ts-nocheck
-import React, { useState } from "react";
+import { useState } from "react";
 import {
   ScrollView,
   Text,
@@ -11,8 +11,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { logout } from "@/lib/auth";
 import Toast from "@/components/Toast";
 import ConfirmModal from "@/components/ConfirmModal";
@@ -22,15 +21,9 @@ import { queryKeys } from "@/lib/queryKeys";
 import { fetchGatekeeperStats } from "@/lib/queries/gatekeeper";
 
 export default function GatekeeperProfile() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const text = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
+  const { bg, cardBg, text, muted, tint, tintText, borderCol, success, danger } =
+    useThemeColors();
   const insets = useSafeAreaInsets();
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
 
   const { toast, showError, hideToast } = useToast();
   const { user, token } = useAppContext();
@@ -135,12 +128,12 @@ export default function GatekeeperProfile() {
               width: 36,
               height: 36,
               borderRadius: 18,
-              backgroundColor: "#EF444415",
+              backgroundColor: danger + "18",
               alignItems: "center",
               justifyContent: "center",
             }}
           >
-            <Feather name="log-out" size={16} color="#EF4444" />
+            <Feather name="log-out" size={16} color={danger} />
           </Pressable>
         </View>
       </View>
@@ -159,12 +152,12 @@ export default function GatekeeperProfile() {
               width: 72,
               height: 72,
               borderRadius: 36,
-              backgroundColor: tint + "20",
+              backgroundColor: tintText + "20",
               alignItems: "center",
               justifyContent: "center",
             }}
           >
-            <Text style={{ fontSize: 26, fontWeight: "800", color: tint }}>
+            <Text style={{ fontSize: 26, fontWeight: "800", color: tintText }}>
               {initials}
             </Text>
           </View>
@@ -176,10 +169,10 @@ export default function GatekeeperProfile() {
               paddingHorizontal: 12,
               paddingVertical: 4,
               borderRadius: 20,
-              backgroundColor: "#10B98120",
+              backgroundColor: success + "20",
             }}
           >
-            <Text style={{ fontSize: 11, fontWeight: "700", color: "#10B981" }}>
+            <Text style={{ fontSize: 11, fontWeight: "700", color: success }}>
               ON DUTY
             </Text>
           </View>

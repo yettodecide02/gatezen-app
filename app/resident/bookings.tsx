@@ -1,5 +1,5 @@
 ﻿// @ts-nocheck
-import React, { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -18,8 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { useToast } from "@/hooks/useToast";
 import Toast from "@/components/Toast";
 import { useAppContext } from "@/contexts/AppContext";
@@ -112,16 +111,19 @@ function getFacilityIcon(name?: string): string {
 }
 
 export default function BookingsScreen() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const text = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
+  const {
+    bg,
+    cardBg,
+    fieldBg,
+    text,
+    muted,
+    tint,
+    borderCol,
+    btnTextColor,
+    warning,
+    danger,
+  } = useThemeColors();
   const insets = useSafeAreaInsets();
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
-  const fieldBg = isDark ? "#111111" : "#F8FAFC";
 
   const { toast, showError, showSuccess, hideToast } = useToast();
   const { user, token } = useAppContext();
@@ -165,7 +167,6 @@ export default function BookingsScreen() {
   const {
     data: bookingData,
     isLoading: loading,
-    refetch: refetchBookings,
   } = useQuery({
     queryKey: queryKeys.resident.facilityBookings(
       facilityId,
@@ -779,7 +780,7 @@ export default function BookingsScreen() {
         <KeyboardAvoidingView
           style={{
             flex: 1,
-            backgroundColor: "rgba(0,0,0,0.5)",
+            backgroundColor: "rgba(2,6,23,0.58)",
             justifyContent: "flex-end",
           }}
           behavior={Platform.select({ ios: "padding", android: "height" })}
@@ -887,18 +888,8 @@ export default function BookingsScreen() {
                         paddingVertical: 8,
                         borderRadius: 10,
                         borderWidth: 1,
-                        backgroundColor: sel
-                          ? tint
-                          : disabled
-                            ? isDark
-                              ? "#1A1A1A"
-                              : "#F1F5F9"
-                            : fieldBg,
-                        borderColor: sel
-                          ? tint
-                          : disabled
-                            ? borderCol
-                            : borderCol,
+                        backgroundColor: sel ? tint : fieldBg,
+                        borderColor: sel ? tint : borderCol,
                         opacity: disabled ? 0.5 : 1,
                         alignItems: "center",
                       }}
@@ -907,7 +898,7 @@ export default function BookingsScreen() {
                         style={{
                           fontSize: 12,
                           fontWeight: "600",
-                          color: sel ? "#fff" : disabled ? muted : text,
+                          color: sel ? btnTextColor : disabled ? muted : text,
                         }}
                       >
                         {fmtTime(slot.start)}
@@ -917,11 +908,11 @@ export default function BookingsScreen() {
                           fontSize: 9,
                           fontWeight: "500",
                           color: sel
-                            ? "rgba(255,255,255,0.75)"
+                            ? "rgba(255,255,255,0.8)"
                             : booked
-                              ? "#EF4444"
+                              ? danger
                               : remaining <= 2
-                                ? "#F59E0B"
+                                ? warning
                                 : muted,
                           textAlign: "center",
                           marginTop: 2,
@@ -1028,10 +1019,10 @@ export default function BookingsScreen() {
               })}
             >
               {submitting ? (
-                <ActivityIndicator color={isDark ? "#11181C" : "#fff"} size="small" />
+                <ActivityIndicator color={btnTextColor} size="small" />
               ) : (
                 <Text
-                  style={{ fontSize: 15, fontWeight: "700", color: isDark ? "#11181C" : "#fff" }}
+                  style={{ fontSize: 15, fontWeight: "700", color: btnTextColor }}
                 >
                   Confirm Booking
                 </Text>
@@ -1051,7 +1042,7 @@ export default function BookingsScreen() {
         <View
           style={{
             flex: 1,
-            backgroundColor: "rgba(0,0,0,0.5)",
+            backgroundColor: "rgba(2,6,23,0.58)",
             justifyContent: "flex-end",
           }}
         >

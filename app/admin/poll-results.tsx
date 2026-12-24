@@ -13,8 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 import Toast from "@/components/Toast";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { useToast } from "@/hooks/useToast";
 import { useAppContext } from "@/contexts/AppContext";
 import { queryKeys } from "@/lib/queryKeys";
@@ -92,7 +91,7 @@ function ResultBar({
       <View
         style={[
           barStyles.track,
-          { backgroundColor: isDark ? "#252525" : "#F1F5F9" },
+          { backgroundColor: isDark ? "#0F141B" : "#F1F5F9" },
         ]}
       >
         <View
@@ -190,20 +189,24 @@ const vStyles = StyleSheet.create({
 
 export default function PollResults() {
   const { id } = useLocalSearchParams();
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const textColor = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
+  const {
+    isDark,
+    bg,
+    cardBg,
+    fieldBg,
+    text: textColor,
+    tint,
+    muted,
+    borderCol,
+    btnTextColor,
+    info,
+  } = useThemeColors();
   const insets = useSafeAreaInsets();
 
   const [view, setView] = useState("results");
   const [selectedCandidate, setSelectedCandidate] = useState(null);
 
-  const { toast, showError, hideToast } = useToast();
+  const { toast, hideToast } = useToast();
   const { token } = useAppContext();
 
   const { data: poll, isLoading: loading } = useQuery({
@@ -512,11 +515,7 @@ export default function PollResults() {
                       styles.filterChip,
                       {
                         backgroundColor:
-                          selectedCandidate === null
-                            ? tint
-                            : isDark
-                              ? "#1A1A1A"
-                              : "#F8FAFC",
+                          selectedCandidate === null ? tint : fieldBg,
                         borderColor:
                           selectedCandidate === null ? tint : borderCol,
                       },
@@ -525,7 +524,7 @@ export default function PollResults() {
                     <Text
                       style={[
                         styles.filterChipText,
-                        { color: selectedCandidate === null ? "#fff" : muted },
+                        { color: selectedCandidate === null ? btnTextColor : muted },
                       ]}
                     >
                       All ({allVoters.length})
@@ -544,11 +543,7 @@ export default function PollResults() {
                         style={[
                           styles.filterChip,
                           {
-                            backgroundColor: isSelected
-                              ? col
-                              : isDark
-                                ? "#1A1A1A"
-                                : "#F8FAFC",
+                            backgroundColor: isSelected ? col : fieldBg,
                             borderColor: isSelected ? col : borderCol,
                           },
                         ]}
@@ -556,13 +551,13 @@ export default function PollResults() {
                         <View
                           style={[
                             styles.filterDot,
-                            { backgroundColor: isSelected ? "#fff" : col },
+                            { backgroundColor: isSelected ? btnTextColor : col },
                           ]}
                         />
                         <Text
                           style={[
                             styles.filterChipText,
-                            { color: isSelected ? "#fff" : textColor },
+                            { color: isSelected ? btnTextColor : textColor },
                           ]}
                         >
                           {c.name.split(" ")[0]} ({voterCount})
@@ -584,10 +579,10 @@ export default function PollResults() {
                   <View
                     style={[
                       styles.cardIconWrap,
-                      { backgroundColor: isDark ? "#0A1E40" : "#DBEAFE" },
+                      { backgroundColor: info + "1F" },
                     ]}
                   >
-                    <Feather name="users" size={15} color="#3B82F6" />
+                    <Feather name="users" size={15} color={info} />
                   </View>
                   <Text style={[styles.cardTitle, { color: textColor }]}>
                     {selectedCandidate
@@ -725,7 +720,7 @@ export default function PollResults() {
                             style={[
                               styles.miniTrack,
                               {
-                                backgroundColor: isDark ? "#252525" : "#F1F5F9",
+                                backgroundColor: fieldBg,
                               },
                             ]}
                           >

@@ -1,5 +1,5 @@
 ﻿// @ts-nocheck
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   StyleSheet,
   Text,
@@ -13,27 +13,37 @@ import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useThemeColor } from "@/hooks/useThemeColor";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import Toast from "@/components/Toast";
 import { useToast } from "@/hooks/useToast";
 import { useAppContext } from "@/contexts/AppContext";
 import { queryKeys } from "@/lib/queryKeys";
 import { fetchAdminBookings } from "@/lib/queries/admin";
 
-function getStatusPill(status) {
+function getStatusPill(status, colors) {
   const s = status?.toUpperCase();
-  if (s === "CONFIRMED") return { bg: "#D1FAE5", text: "#065F46" };
-  if (s === "PENDING") return { bg: "#FEF3C7", text: "#92400E" };
-  if (s === "CANCELLED") return { bg: "#FEE2E2", text: "#991B1B" };
-  return { bg: "#F3F4F6", text: "#374151" };
+  if (s === "CONFIRMED")
+    return {
+      bg: colors.success + "1F",
+      text: colors.isDark ? colors.success : "#065F46",
+    };
+  if (s === "PENDING")
+    return {
+      bg: colors.warning + "1F",
+      text: colors.isDark ? colors.warning : "#92400E",
+    };
+  if (s === "CANCELLED")
+    return {
+      bg: colors.danger + "1F",
+      text: colors.isDark ? colors.danger : "#991B1B",
+    };
+  return { bg: colors.muted + "1F", text: colors.muted };
 }
 
 // --- Booking Card ---
-function BookingCard({ booking, theme, textColor, muted, borderCol }) {
-  const isDark = theme === "dark";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
-  const pill = getStatusPill(booking.status);
+function BookingCard({ booking, colors }) {
+  const { cardBg, text: textColor, muted, borderCol, tintSoft, tintText } = colors;
+  const pill = getStatusPill(booking.status, colors);
 
   const fmt = (d) => {
     const dt = new Date(d);
@@ -53,8 +63,8 @@ function BookingCard({ booking, theme, textColor, muted, borderCol }) {
       ]}
     >
       <View style={styles.bookCardTop}>
-        <View style={[styles.bookIconWrap, { backgroundColor: "#EEF2FF" }]}>
-          <Feather name="calendar" size={15} color="#6366F1" />
+        <View style={[styles.bookIconWrap, { backgroundColor: tintSoft }]}>
+          <Feather name="calendar" size={15} color={tintText} />
         </View>
         <View style={styles.bookCardInfo}>
           <Text
@@ -116,19 +126,19 @@ function StatCard({
   icon,
   title,
   value,
-  color = "#6366F1",
-  theme,
+  color,
+  cardBg,
+  borderCol,
   textColor,
   muted,
 }) {
-  const isDark = theme === "dark";
   return (
     <View
       style={[
         styles.statCard,
         {
-          backgroundColor: isDark ? "#1A1A1A" : "#FFFFFF",
-          borderColor: isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)",
+          backgroundColor: cardBg,
+          borderColor: borderCol,
         },
       ]}
     >
@@ -143,20 +153,26 @@ function StatCard({
 
 // --- Main Component ---
 export default function AdminBookings() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const textColor = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
+  const colors = useThemeColors();
+  const {
+    bg,
+    cardBg,
+    text: textColor,
+    muted,
+    tint,
+    tintText,
+    tintSoft,
+    borderCol,
+    btnTextColor,
+    success,
+    danger,
+  } = colors;
   const insets = useSafeAreaInsets();
 
   const { token, communityId, enabledFeatures } = useAppContext();
   const [activeTab, setActiveTab] = useState("all");
 
-  const { toast, showError, hideToast } = useToast();
+  const { toast, hideToast } = useToast();
 
   useEffect(() => {
     if (
@@ -276,8 +292,9 @@ export default function AdminBookings() {
               icon="calendar"
               title="Total"
               value={stats.total}
-              color="#6366F1"
-              theme={theme}
+              color={tintText}
+              cardBg={cardBg}
+              borderCol={borderCol}
               textColor={textColor}
               muted={muted}
             />
@@ -285,8 +302,9 @@ export default function AdminBookings() {
               icon="check-circle"
               title="Confirmed"
               value={stats.confirmed}
-              color="#10B981"
-              theme={theme}
+              color={success}
+              cardBg={cardBg}
+              borderCol={borderCol}
               textColor={textColor}
               muted={muted}
             />
@@ -294,8 +312,9 @@ export default function AdminBookings() {
               icon="x-circle"
               title="Cancelled"
               value={stats.cancelled}
-              color="#EF4444"
-              theme={theme}
+              color={danger}
+              cardBg={cardBg}
+              borderCol={borderCol}
               textColor={textColor}
               muted={muted}
             />
@@ -325,7 +344,7 @@ export default function AdminBookings() {
                     <Text
                       style={[
                         styles.tabText,
-                        { color: isActive ? "#ffffff" : muted },
+                        { color: isActive ? btnTextColor : muted },
                       ]}
                     >
                       {tab.label}
@@ -337,14 +356,14 @@ export default function AdminBookings() {
                           {
                             backgroundColor: isActive
                               ? "rgba(255,255,255,0.25)"
-                              : tint + "20",
+                              : tintSoft,
                           },
                         ]}
                       >
                         <Text
                           style={[
                             styles.tabCountText,
-                            { color: isActive ? "#ffffff" : tint },
+                            { color: isActive ? btnTextColor : tintText },
                           ]}
                         >
                           {tab.count}
@@ -368,7 +387,7 @@ export default function AdminBookings() {
               <View
                 style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
               >
-                <Feather name="calendar" size={16} color={tint} />
+                <Feather name="calendar" size={16} color={tintText} />
                 <Text style={[styles.listHeaderTitle, { color: textColor }]}>
                   {activeTab === "all"
                     ? "All Bookings"
@@ -400,10 +419,7 @@ export default function AdminBookings() {
                   <BookingCard
                     key={booking.id}
                     booking={booking}
-                    theme={theme}
-                    textColor={textColor}
-                    muted={muted}
-                    borderCol={borderCol}
+                    colors={colors}
                   />
                 ))}
               </View>

@@ -13,6 +13,9 @@ import { logout } from '@/lib/auth';
 let _interceptorId: number | null = null;
 
 export function setupAxiosInterceptors() {
+  // Prevent indefinite hangs on stalled networks / captive portals
+  axios.defaults.timeout = 15000;
+
   // Remove any previously registered interceptor (hot-reload safety)
   if (_interceptorId !== null) {
     axios.interceptors.response.eject(_interceptorId);

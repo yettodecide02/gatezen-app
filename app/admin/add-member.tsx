@@ -18,8 +18,7 @@ import FormField from "@/components/FormField";
 import LoadingButton from "@/components/LoadingButton";
 import Toast from "@/components/Toast";
 import { useAppContext } from "@/contexts/AppContext";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { useToast } from "@/hooks/useToast";
 import { queryKeys } from "@/lib/queryKeys";
 import {
@@ -32,15 +31,17 @@ const ROLES = ["RESIDENT", "ADMIN", "GATEKEEPER", "STAFF"];
 const RESIDENT_SUBTYPES = ["OWNER", "TENANT"];
 
 export default function AddMember() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const textColor = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.08)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
-  const fieldBg = isDark ? "#111111" : "#F8FAFC";
+  const {
+    bg,
+    cardBg,
+    fieldBg,
+    text: textColor,
+    muted,
+    tint,
+    borderCol,
+    danger,
+    btnTextColor,
+  } = useThemeColors();
   const insets = useSafeAreaInsets();
 
   const { unitId: initialUnitId, unitNumber: initialUnitNumber } =
@@ -268,7 +269,7 @@ export default function AddMember() {
                   <Text
                     style={[
                       styles.chipText,
-                      { color: active ? "#fff" : textColor },
+                      { color: active ? btnTextColor : textColor },
                     ]}
                   >
                     {item}
@@ -368,7 +369,7 @@ export default function AddMember() {
                 styles.selector,
                 {
                   backgroundColor: fieldBg,
-                  borderColor: errors.unitId ? "#EF4444" : borderCol,
+                  borderColor: errors.unitId ? danger : borderCol,
                 },
               ]}
             >
@@ -414,7 +415,7 @@ export default function AddMember() {
                     <Text
                       style={[
                         styles.chipText,
-                        { color: active ? "#fff" : textColor },
+                        { color: active ? btnTextColor : textColor },
                       ]}
                     >
                       {item}
@@ -512,7 +513,7 @@ export default function AddMember() {
                     styles.selector,
                     {
                       backgroundColor: fieldBg,
-                      borderColor: errors.guardianId ? "#EF4444" : borderCol,
+                      borderColor: errors.guardianId ? danger : borderCol,
                     },
                   ]}
                 >
@@ -861,7 +862,7 @@ const styles = StyleSheet.create({
   infoText: { fontSize: 12.5, lineHeight: 18 },
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
+    backgroundColor: "rgba(2,6,23,0.58)",
     justifyContent: "flex-end",
   },
   modalCard: {

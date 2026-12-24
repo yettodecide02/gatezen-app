@@ -1,5 +1,4 @@
 ﻿// @ts-nocheck
-import React from "react";
 import { ScrollView, Text, View, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
@@ -55,6 +54,14 @@ const SECTIONS = [
         subtitle: "Child permissions",
         icon: "shield",
         href: "/resident/visitors/kids-exit",
+      },
+      {
+        key: "overstay",
+        featureKey: "OVERSTAY_ALERT",
+        title: "Overstay Alerts",
+        subtitle: "Visitor overstays",
+        icon: "clock",
+        href: "/resident/overstay",
       },
     ],
   },
@@ -152,6 +159,30 @@ const SECTIONS = [
         icon: "file-text",
         href: "/resident/documents",
       },
+      {
+        key: "vehicles",
+        featureKey: "VEHICLE_MANAGEMENT",
+        title: "My Vehicles",
+        subtitle: "Register & track",
+        icon: "truck",
+        href: "/resident/vehicles",
+      },
+      {
+        key: "parking",
+        featureKey: "RENT_A_PARKING",
+        title: "Rent Parking",
+        subtitle: "Book a spot",
+        icon: "map-pin",
+        href: "/resident/parking",
+      },
+      {
+        key: "home-planner",
+        featureKey: "HOME_PLANNER",
+        title: "Home Planner",
+        subtitle: "Tasks & upkeep",
+        icon: "check-circle",
+        href: "/resident/home-planner",
+      },
     ],
   },
   {
@@ -160,6 +191,14 @@ const SECTIONS = [
     color: "#10B981",
     featureKey: null,
     items: [
+      {
+        key: "announcements",
+        featureKey: "COMMUNICATION",
+        title: "Announcements",
+        subtitle: "Community updates",
+        icon: "bell",
+        href: "/resident/announcements",
+      },
       {
         key: "notice-board",
         featureKey: "NOTICE_BOARD",
@@ -183,6 +222,14 @@ const SECTIONS = [
         subtitle: "Community voting",
         icon: "check-square",
         href: "/resident/election-polls",
+      },
+      {
+        key: "meetings",
+        featureKey: "MEETING_ALIGNMENT",
+        title: "Meetings",
+        subtitle: "Community meets",
+        icon: "video",
+        href: "/resident/meetings",
       },
     ],
   },

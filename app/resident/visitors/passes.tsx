@@ -1,5 +1,5 @@
 ﻿// @ts-nocheck
-import React, { useCallback, useEffect, useState, useMemo } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ScrollView,
   Text,
@@ -15,8 +15,7 @@ import DateTimePicker, {
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import axios from "axios";
-import { useThemeColor } from "@/hooks/useThemeColor";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { getToken, getUser } from "@/lib/auth";
 import { config } from "@/lib/config";
 import Toast from "@/components/Toast";
@@ -34,15 +33,9 @@ function isoDate(d) {
 }
 
 export default function Passes() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const text = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
+  const { bg, cardBg, fieldBg, text, muted, tint, borderCol } =
+    useThemeColors();
   const insets = useSafeAreaInsets();
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
 
   const [user, setUserState] = useState(null);
   const [token, setTokenState] = useState(null);
@@ -205,7 +198,7 @@ export default function Passes() {
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 6,
-                backgroundColor: isDark ? "#0F1623" : "#F8FAFC",
+                backgroundColor: fieldBg,
                 borderRadius: 10,
                 borderWidth: 1,
                 borderColor: borderCol,
@@ -242,7 +235,7 @@ export default function Passes() {
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 6,
-                backgroundColor: isDark ? "#0F1623" : "#F8FAFC",
+                backgroundColor: fieldBg,
                 borderRadius: 10,
                 borderWidth: 1,
                 borderColor: borderCol,

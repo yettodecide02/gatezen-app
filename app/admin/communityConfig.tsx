@@ -1,5 +1,5 @@
 ﻿// @ts-nocheck
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   StyleSheet,
   Text,
@@ -82,8 +82,21 @@ const FACILITY_COLORS = [
 ];
 
 export default function CommunityConfig() {
-  const { theme, isDark, bg, text: textColor, tint, muted, borderCol, cardBg } =
-    useThemeColors();
+  const {
+    bg,
+    cardBg,
+    elevatedBg,
+    fieldBg,
+    text: textColor,
+    tint,
+    tintText,
+    tintSoft,
+    muted,
+    borderCol,
+    btnTextColor,
+    success,
+    danger,
+  } = useThemeColors();
   const { quickTileColumns } = useResponsive();
   const insets = useSafeAreaInsets();
 
@@ -251,11 +264,13 @@ export default function CommunityConfig() {
           ]}
         >
           {saveMutation.isPending ? (
-            <ActivityIndicator size="small" color="#fff" />
+            <ActivityIndicator size="small" color={btnTextColor} />
           ) : (
             <>
-              <Feather name="save" size={14} color="#fff" />
-              <Text style={styles.saveBtnText}>Save</Text>
+              <Feather name="save" size={14} color={btnTextColor} />
+              <Text style={[styles.saveBtnText, { color: btnTextColor }]}>
+                Save
+              </Text>
             </>
           )}
         </TouchableOpacity>
@@ -274,9 +289,9 @@ export default function CommunityConfig() {
         >
           <View style={styles.sectionHead}>
             <View
-              style={[styles.sectionIcon, { backgroundColor: tint + "1A" }]}
+              style={[styles.sectionIcon, { backgroundColor: tintSoft }]}
             >
-              <Feather name="map-pin" size={16} color={tint} />
+              <Feather name="map-pin" size={16} color={tintText} />
             </View>
             <Text style={[styles.sectionTitle, { color: textColor }]}>
               Community Details
@@ -314,43 +329,45 @@ export default function CommunityConfig() {
                   {field === "name" ? " *" : ""}
                 </Text>
                 <View
-                  style={[
-                    styles.fieldRow,
-                    {
-                      borderColor: hasErr ? "#EF4444" : borderCol,
-                      backgroundColor: isDark ? "#111111" : "#F8FAFC",
-                      alignItems: multiline ? "flex-start" : "center",
-                    },
-                  ]}
-                >
-                  <Feather
-                    name={icon}
-                    size={16}
-                    color={hasErr ? "#EF4444" : muted}
-                    style={multiline ? { marginTop: 2 } : {}}
-                  />
-                  <TextInput
                     style={[
-                      styles.fieldInput,
-                      { color: textColor },
-                      multiline && { height: 72, textAlignVertical: "top" },
+                      styles.fieldRow,
+                      {
+                        borderColor: hasErr ? danger : borderCol,
+                        backgroundColor: fieldBg,
+                        alignItems: multiline ? "flex-start" : "center",
+                      },
                     ]}
-                    placeholder={placeholder}
-                    placeholderTextColor={muted}
-                    value={communityData[field]}
-                    onChangeText={(v) => {
-                      setCommunityData((p) => ({ ...p, [field]: v }));
-                      if (field === "name" && nameErr) setNameErr("");
-                    }}
-                    multiline={multiline}
-                  />
-                </View>
-                {hasErr && (
-                  <View style={styles.inlineError}>
-                    <Feather name="alert-circle" size={12} color="#EF4444" />
-                    <Text style={styles.inlineErrorText}>{nameErr}</Text>
+                  >
+                    <Feather
+                      name={icon}
+                      size={16}
+                      color={hasErr ? danger : muted}
+                      style={multiline ? { marginTop: 2 } : {}}
+                    />
+                    <TextInput
+                      style={[
+                        styles.fieldInput,
+                        { color: textColor },
+                        multiline && { height: 72, textAlignVertical: "top" },
+                      ]}
+                      placeholder={placeholder}
+                      placeholderTextColor={muted}
+                      value={communityData[field]}
+                      onChangeText={(v) => {
+                        setCommunityData((p) => ({ ...p, [field]: v }));
+                        if (field === "name" && nameErr) setNameErr("");
+                      }}
+                      multiline={multiline}
+                    />
                   </View>
-                )}
+                  {hasErr && (
+                    <View style={styles.inlineError}>
+                      <Feather name="alert-circle" size={12} color={danger} />
+                      <Text style={[styles.inlineErrorText, { color: danger }]}>
+                        {nameErr}
+                      </Text>
+                    </View>
+                  )}
               </View>
             );
           })}
@@ -365,9 +382,9 @@ export default function CommunityConfig() {
         >
           <View style={styles.sectionHead}>
             <View
-              style={[styles.sectionIcon, { backgroundColor: "#10B9811A" }]}
+              style={[styles.sectionIcon, { backgroundColor: success + "1A" }]}
             >
-              <Feather name="settings" size={16} color="#10B981" />
+              <Feather name="settings" size={16} color={success} />
             </View>
             <View>
               <Text style={[styles.sectionTitle, { color: textColor }]}>
@@ -391,11 +408,7 @@ export default function CommunityConfig() {
                   style={[
                     styles.facilityCard,
                     {
-                      backgroundColor: isOn
-                        ? color + "15"
-                        : isDark
-                          ? "#0F141B"
-                          : "#F8FAFC",
+                      backgroundColor: isOn ? color + "15" : fieldBg,
                       borderColor: isOn ? color + "50" : borderCol,
                     },
                   ]}
@@ -404,18 +417,14 @@ export default function CommunityConfig() {
                     <View
                       style={[styles.facilityCheck, { backgroundColor: color }]}
                     >
-                      <Feather name="check" size={8} color="#fff" />
+                      <Feather name="check" size={8} color={btnTextColor} />
                     </View>
                   )}
                   <View
                     style={[
                       styles.facilityIconWrap,
                       {
-                        backgroundColor: isOn
-                          ? color + "20"
-                          : isDark
-                            ? "#1A1A1A"
-                            : "#EEEEEE",
+                        backgroundColor: isOn ? color + "20" : elevatedBg,
                       },
                     ]}
                   >
@@ -611,7 +620,7 @@ export default function CommunityConfig() {
                           styles.pickerWrap,
                           {
                             borderColor: borderCol,
-                            backgroundColor: isDark ? "#111" : "#F8FAFC",
+                            backgroundColor: fieldBg,
                           },
                         ]}
                       >
@@ -644,7 +653,7 @@ export default function CommunityConfig() {
                           styles.pickerWrap,
                           {
                             borderColor: borderCol,
-                            backgroundColor: isDark ? "#111" : "#F8FAFC",
+                            backgroundColor: fieldBg,
                           },
                         ]}
                       >
@@ -706,7 +715,7 @@ export default function CommunityConfig() {
                           styles.fieldRow,
                           {
                             borderColor: borderCol,
-                            backgroundColor: isDark ? "#111" : "#F8FAFC",
+                            backgroundColor: fieldBg,
                             marginBottom: 10,
                           },
                         ]}
@@ -734,7 +743,7 @@ export default function CommunityConfig() {
                           styles.pickerWrap,
                           {
                             borderColor: borderCol,
-                            backgroundColor: isDark ? "#111" : "#F8FAFC",
+                            backgroundColor: fieldBg,
                           },
                         ]}
                       >
@@ -768,7 +777,7 @@ export default function CommunityConfig() {
                         styles.fieldRow,
                         {
                           borderColor: borderCol,
-                          backgroundColor: isDark ? "#111" : "#F8FAFC",
+                          backgroundColor: fieldBg,
                           alignItems: "flex-start",
                           paddingVertical: 10,
                         },
@@ -889,7 +898,6 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   fieldInput: { flex: 1, fontSize: 15 },
-  facilityGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   facilityCard: {
     flexGrow: 1,
     flexBasis: "30%",

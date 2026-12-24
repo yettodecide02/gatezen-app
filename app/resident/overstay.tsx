@@ -14,8 +14,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 import Toast from "@/components/Toast";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { useToast } from "@/hooks/useToast";
 import { useAppContext } from "@/contexts/AppContext";
 import { queryKeys } from "@/lib/queryKeys";
@@ -35,36 +34,26 @@ const TYPE_CONFIG = {
     label: "Delivery",
     icon: "package",
     color: "#3B82F6",
-    bg: "#DBEAFE",
-    darkBg: "#0A1E40",
   },
   GUEST: {
     label: "Guest",
     icon: "user",
     color: "#8B5CF6",
-    bg: "#EDE9FE",
-    darkBg: "#1E1040",
   },
   STAFF: {
     label: "Staff",
     icon: "briefcase",
     color: "#F59E0B",
-    bg: "#FEF3C7",
-    darkBg: "#2D1A00",
   },
   CAB_AUTO: {
     label: "Cab/Auto",
     icon: "navigation",
     color: "#06B6D4",
-    bg: "#CFFAFE",
-    darkBg: "#002030",
   },
   OTHER: {
     label: "Visitor",
     icon: "users",
-    color: "#6B7280",
-    bg: "#F3F4F6",
-    darkBg: "#1C1C1E",
+    color: "#64748B",
   },
 };
 
@@ -122,37 +111,30 @@ function getSeverity(ovMins, limitMins) {
   if (ratio >= 3)
     return {
       color: "#EF4444",
-      bg: "#FEE2E2",
-      darkBg: "#3B0000",
       label: "Critical",
       icon: "alert-octagon",
     };
   if (ratio >= 1.5)
     return {
       color: "#F59E0B",
-      bg: "#FEF3C7",
-      darkBg: "#2D1A00",
       label: "Warning",
       icon: "alert-triangle",
     };
   return {
     color: "#F97316",
-    bg: "#FFEDD5",
-    darkBg: "#2D1000",
     label: "Alert",
     icon: "alert-circle",
   };
 }
 
 // ── Overstay Card ──────────────────────────────────────────────
-function OverstayCard({ visitor, isDark, textColor, muted, borderCol }) {
+function OverstayCard({ visitor, cardBg, fieldBg, textColor, muted, borderCol }) {
   const type =
     TYPE_CONFIG[visitor.visitorType?.toUpperCase()] || TYPE_CONFIG.OTHER;
   const totalMins = getOverstayMins(visitor.checkInAt || visitor.expectedAt);
   const limitMins = getLimit(visitor.visitorType);
   const ovMins = totalMins - limitMins;
   const severity = getSeverity(ovMins, limitMins);
-  const cardBg = isDark ? "#1C1C1E" : "#FFFFFF";
 
   return (
     <View
@@ -171,7 +153,7 @@ function OverstayCard({ visitor, isDark, textColor, muted, borderCol }) {
         <View
           style={[
             styles.typeIcon,
-            { backgroundColor: isDark ? type.darkBg : type.bg },
+            { backgroundColor: type.color + "1F" },
           ]}
         >
           <Feather name={type.icon} size={20} color={type.color} />
@@ -185,7 +167,7 @@ function OverstayCard({ visitor, isDark, textColor, muted, borderCol }) {
         <View
           style={[
             styles.severityBadge,
-            { backgroundColor: isDark ? severity.darkBg : severity.bg },
+            { backgroundColor: severity.color + "1F" },
           ]}
         >
           <Feather name={severity.icon} size={11} color={severity.color} />
@@ -199,7 +181,7 @@ function OverstayCard({ visitor, isDark, textColor, muted, borderCol }) {
       <View
         style={[
           styles.durationBox,
-          { backgroundColor: isDark ? severity.darkBg : severity.bg },
+          { backgroundColor: severity.color + "18" },
         ]}
       >
         <View style={styles.durationRow}>
@@ -273,7 +255,7 @@ function OverstayCard({ visitor, isDark, textColor, muted, borderCol }) {
         style={[
           styles.actionHint,
           {
-            backgroundColor: isDark ? "#2C2C2E" : "#F8FAFC",
+            backgroundColor: fieldBg,
             borderColor: borderCol,
           },
         ]}
@@ -289,20 +271,25 @@ function OverstayCard({ visitor, isDark, textColor, muted, borderCol }) {
 
 // ── Main Screen ────────────────────────────────────────────────
 export default function ResidentOverstayAlert() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const textColor = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
-  const muted = isDark ? "#8E8E93" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)";
+  const {
+    isDark,
+    bg: pageBg,
+    cardBg,
+    fieldBg,
+    text: textColor,
+    muted,
+    tintText: tint,
+    borderCol,
+    success,
+    warning,
+    danger,
+    info,
+  } = useThemeColors();
   const insets = useSafeAreaInsets();
-  const pageBg = isDark ? "#111111" : "#F2F2F7";
-  const cardBg = isDark ? "#1C1C1E" : "#FFFFFF";
 
   const [ticker, setTicker] = useState(0);
 
-  const { toast, showError, hideToast } = useToast();
+  const { toast, hideToast } = useToast();
   const { user, token } = useAppContext();
 
   // Re-render every 60s for live durations
@@ -440,10 +427,10 @@ export default function ResidentOverstayAlert() {
               <View
                 style={[
                   styles.summaryIcon,
-                  { backgroundColor: isDark ? "#0A1E40" : "#DBEAFE" },
+                  { backgroundColor: info + "1F" },
                 ]}
               >
-                <Feather name="users" size={20} color="#3B82F6" />
+                <Feather name="users" size={20} color={info} />
               </View>
               <Text style={[styles.summaryValue, { color: textColor }]}>
                 {checkedInVisitors.length}
@@ -458,32 +445,24 @@ export default function ResidentOverstayAlert() {
                 styles.summaryCard,
                 {
                   backgroundColor:
-                    overstays.length > 0
-                      ? isDark
-                        ? "#1C1400"
-                        : "#FFFBEB"
-                      : cardBg,
+                    overstays.length > 0 ? warning + "16" : cardBg,
                   borderColor:
-                    overstays.length > 0
-                      ? isDark
-                        ? "#92400E"
-                        : "#FCD34D"
-                      : borderCol,
+                    overstays.length > 0 ? warning + "50" : borderCol,
                 },
               ]}
             >
               <View
                 style={[
                   styles.summaryIcon,
-                  { backgroundColor: isDark ? "#3B0000" : "#FEE2E2" },
+                  { backgroundColor: danger + "1F" },
                 ]}
               >
-                <Feather name="alert-triangle" size={20} color="#EF4444" />
+                <Feather name="alert-triangle" size={20} color={danger} />
               </View>
               <Text
                 style={[
                   styles.summaryValue,
-                  { color: overstays.length > 0 ? "#EF4444" : textColor },
+                  { color: overstays.length > 0 ? danger : textColor },
                 ]}
               >
                 {overstays.length}
@@ -500,16 +479,16 @@ export default function ResidentOverstayAlert() {
               style={[
                 styles.alertBanner,
                 {
-                  backgroundColor: isDark ? "#1C1400" : "#FEF3C7",
-                  borderColor: isDark ? "#92400E" : "#F59E0B",
+                  backgroundColor: warning + "18",
+                  borderColor: warning + "50",
                 },
               ]}
             >
-              <Feather name="bell" size={16} color="#F59E0B" />
+              <Feather name="bell" size={16} color={warning} />
               <Text
                 style={[
                   styles.alertBannerText,
-                  { color: isDark ? "#FCD34D" : "#92400E" },
+                  { color: warning },
                 ]}
               >
                 {overstays.length} of your visitor
@@ -530,10 +509,10 @@ export default function ResidentOverstayAlert() {
               <View
                 style={[
                   styles.allClearIcon,
-                  { backgroundColor: isDark ? "#002A1A" : "#D1FAE5" },
+                  { backgroundColor: success + "1F" },
                 ]}
               >
-                <Feather name="check-circle" size={36} color="#10B981" />
+                <Feather name="check-circle" size={36} color={success} />
               </View>
               <Text style={[styles.allClearTitle, { color: textColor }]}>
                 All Clear!
@@ -554,7 +533,8 @@ export default function ResidentOverstayAlert() {
                   <OverstayCard
                     key={visitor.id}
                     visitor={visitor}
-                    isDark={isDark}
+                    cardBg={cardBg}
+                    fieldBg={fieldBg}
                     textColor={textColor}
                     muted={muted}
                     borderCol={borderCol}

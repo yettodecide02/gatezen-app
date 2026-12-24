@@ -1,5 +1,5 @@
 ﻿// @ts-nocheck
-import React, { useState } from "react";
+import { useState } from "react";
 import {
   StyleSheet,
   Text,
@@ -17,8 +17,7 @@ import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useThemeColor } from "@/hooks/useThemeColor";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import Toast from "@/components/Toast";
 import ConfirmModal from "@/components/ConfirmModal";
 import { useToast } from "@/hooks/useToast";
@@ -29,15 +28,21 @@ import axios from "axios";
 import { config } from "@/lib/config";
 
 export default function StaffManagement() {
-  const theme = useColorScheme() ?? "light";
-  const bg = useThemeColor({}, "background");
-  const textColor = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
+  const {
+    bg,
+    cardBg,
+    elevatedBg,
+    fieldBg,
+    text: textColor,
+    muted,
+    tint,
+    borderCol,
+    btnTextColor,
+    success,
+    warning,
+    danger,
+  } = useThemeColors();
   const insets = useSafeAreaInsets();
-  const isDark = theme === "dark";
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
 
   const [showModal, setShowModal] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -162,10 +167,10 @@ export default function StaffManagement() {
 
   const getStatusPill = (status) => {
     if (status === "APPROVED" || status === "ACTIVE")
-      return { bg: "#10B98120", text: "#10B981", label: status };
+      return { bg: success + "20", text: success, label: status };
     if (status === "PENDING")
-      return { bg: "#F59E0B20", text: "#F59E0B", label: "PENDING" };
-    return { bg: "#6B728020", text: "#6B7280", label: status || "INACTIVE" };
+      return { bg: warning + "20", text: warning, label: "PENDING" };
+    return { bg: muted + "20", text: muted, label: status || "INACTIVE" };
   };
 
   const getInitials = (name) =>
@@ -234,8 +239,10 @@ export default function StaffManagement() {
           onPress={() => setShowModal(true)}
           style={[styles.addBtn, { backgroundColor: tint }]}
         >
-          <Feather name="plus" size={16} color={isDark ? "#11181C" : "#fff"} />
-          <Text style={[styles.addBtnText, { color: isDark ? "#11181C" : "#fff" }]}>Add Staff</Text>
+          <Feather name="plus" size={16} color={btnTextColor} />
+          <Text style={[styles.addBtnText, { color: btnTextColor }]}>
+            Add Staff
+          </Text>
         </TouchableOpacity>
       </View>
 
@@ -372,7 +379,7 @@ export default function StaffManagement() {
           <View
             style={[
               styles.modalSheet,
-              { backgroundColor: isDark ? "#1A1A1A" : "#FFFFFF" },
+              { backgroundColor: elevatedBg },
             ]}
           >
             <View
@@ -421,12 +428,12 @@ export default function StaffManagement() {
                     style={[
                       styles.fieldRow,
                       {
-                        borderColor: err ? "#EF4444" : borderCol,
-                        backgroundColor: isDark ? "#111111" : "#F8FAFC",
+                        borderColor: err ? danger : borderCol,
+                        backgroundColor: fieldBg,
                       },
                     ]}
                   >
-                    <Feather name={icon} size={16} color={err ? "#EF4444" : muted} />
+                    <Feather name={icon} size={16} color={err ? danger : muted} />
                     <TextInput
                       style={[styles.fieldInput, { color: textColor }]}
                       placeholder={placeholder}
@@ -458,12 +465,12 @@ export default function StaffManagement() {
                   style={[
                     styles.fieldRow,
                     {
-                      borderColor: passwordErr ? "#EF4444" : borderCol,
-                      backgroundColor: isDark ? "#111111" : "#F8FAFC",
+                      borderColor: passwordErr ? danger : borderCol,
+                      backgroundColor: fieldBg,
                     },
                   ]}
                 >
-                  <Feather name="lock" size={16} color={passwordErr ? "#EF4444" : muted} />
+                  <Feather name="lock" size={16} color={passwordErr ? danger : muted} />
                   <TextInput
                     style={[styles.fieldInput, { color: textColor }]}
                     placeholder="Set a password"
@@ -659,7 +666,7 @@ const styles = StyleSheet.create({
   deleteBtnText: { fontSize: 12, fontWeight: "600", color: "#EF4444" },
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
+    backgroundColor: "rgba(2,6,23,0.58)",
     justifyContent: "flex-end",
     alignItems: "center",
   },

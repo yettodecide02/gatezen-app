@@ -115,4 +115,11 @@ export const queryKeys = {
     profile: (userId: string) => ["gatekeeper", "profile", userId] as const,
     stats: (userId: string) => ["gatekeeper", "stats", userId] as const,
   },
+
+  // ── e-Intercom ───────────────────────────────────────────────
+  intercom: {
+    all: ["intercom"] as const,
+    history: (filter: string = "all") =>
+      ["intercom", "history", filter] as const,
+  },
 } as const;

@@ -17,8 +17,6 @@ import React, {
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  getCommunityId,
-  getEnabledFeatures,
   getToken,
   getUser,
   registerLogoutCallback,

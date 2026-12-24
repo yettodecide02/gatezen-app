@@ -1,5 +1,5 @@
 ﻿// @ts-nocheck
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -18,8 +18,7 @@ import { Feather } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { useAppContext } from "@/contexts/AppContext";
 import { queryKeys } from "@/lib/queryKeys";
 import {
@@ -31,26 +30,28 @@ import {
 import Toast from "@/components/Toast";
 import { useToast } from "@/hooks/useToast";
 
-const PKG_STATUS = {
-  pending: { color: "#F59E0B", label: "PNDG" },
-  collected: { color: "#10B981", label: "CLTD" },
-  picked: { color: "#10B981", label: "CLTD" },
-};
-
 const EMPTY_ARRAY: any[] = [];
 
 export default function GatekeeperPackages() {
   const router = useRouter();
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const text = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
+  const {
+    bg,
+    cardBg,
+    fieldBg,
+    text,
+    muted,
+    tint,
+    borderCol,
+    success,
+    warning,
+    danger,
+  } = useThemeColors();
   const insets = useSafeAreaInsets();
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
-  const fieldBg = isDark ? "#111111" : "#F8FAFC";
+  const PKG_STATUS = {
+    pending: { color: warning, label: "PNDG" },
+    collected: { color: success, label: "CLTD" },
+    picked: { color: success, label: "CLTD" },
+  };
 
   const { toast, showError, showSuccess, hideToast } = useToast();
   const { user, token, enabledFeatures } = useAppContext();
@@ -674,7 +675,7 @@ export default function GatekeeperPackages() {
                   backgroundColor: fieldBg,
                   borderRadius: 10,
                   borderWidth: 1,
-                  borderColor: nameErr ? "#EF4444" : borderCol,
+                  borderColor: nameErr ? danger : borderCol,
                   paddingHorizontal: 12,
                   paddingVertical: 10,
                   fontSize: 14,
@@ -683,8 +684,8 @@ export default function GatekeeperPackages() {
               />
               {!!nameErr && (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 4 }}>
-                  <Feather name="alert-circle" size={12} color="#EF4444" />
-                  <Text style={{ color: "#EF4444", fontSize: 12, fontWeight: "500" }}>{nameErr}</Text>
+                  <Feather name="alert-circle" size={12} color={danger} />
+                  <Text style={{ color: danger, fontSize: 12, fontWeight: "500" }}>{nameErr}</Text>
                 </View>
               )}
             </View>
@@ -727,7 +728,7 @@ export default function GatekeeperPackages() {
                       width: 28,
                       height: 28,
                       borderRadius: 14,
-                      backgroundColor: "rgba(0,0,0,0.5)",
+                      backgroundColor: "rgba(2,6,23,0.58)",
                       alignItems: "center",
                       justifyContent: "center",
                     }}
@@ -798,7 +799,7 @@ export default function GatekeeperPackages() {
         <View
           style={{
             flex: 1,
-            backgroundColor: "rgba(0,0,0,0.5)",
+            backgroundColor: "rgba(2,6,23,0.58)",
             justifyContent: "flex-end",
           }}
         >
@@ -1074,7 +1075,7 @@ export default function GatekeeperPackages() {
                   backgroundColor: fieldBg,
                   borderRadius: 10,
                   borderWidth: 1,
-                  borderColor: editNameErr ? "#EF4444" : borderCol,
+                  borderColor: editNameErr ? danger : borderCol,
                   paddingHorizontal: 12,
                   paddingVertical: 10,
                   fontSize: 14,
@@ -1083,8 +1084,8 @@ export default function GatekeeperPackages() {
               />
               {!!editNameErr && (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 4 }}>
-                  <Feather name="alert-circle" size={12} color="#EF4444" />
-                  <Text style={{ color: "#EF4444", fontSize: 12, fontWeight: "500" }}>{editNameErr}</Text>
+                  <Feather name="alert-circle" size={12} color={danger} />
+                  <Text style={{ color: danger, fontSize: 12, fontWeight: "500" }}>{editNameErr}</Text>
                 </View>
               )}
             </View>
@@ -1127,7 +1128,7 @@ export default function GatekeeperPackages() {
                       width: 28,
                       height: 28,
                       borderRadius: 14,
-                      backgroundColor: "rgba(0,0,0,0.5)",
+                      backgroundColor: "rgba(2,6,23,0.58)",
                       alignItems: "center",
                       justifyContent: "center",
                     }}
@@ -1194,7 +1195,7 @@ export default function GatekeeperPackages() {
         <Pressable
           style={{
             flex: 1,
-            backgroundColor: "rgba(0,0,0,0.5)",
+            backgroundColor: "rgba(2,6,23,0.58)",
             justifyContent: "flex-end",
           }}
           onPress={() => setShowImageSource(false)}

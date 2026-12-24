@@ -1,5 +1,5 @@
 // @ts-nocheck
-import React, { useState, useMemo } from "react";
+import { useState } from "react";
 import {
   StyleSheet,
   Text,
@@ -13,8 +13,7 @@ import { router } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useThemeColor } from "@/hooks/useThemeColor";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import Toast from "@/components/Toast";
 import { useToast } from "@/hooks/useToast";
 import { useAppContext } from "@/contexts/AppContext";
@@ -22,15 +21,31 @@ import { queryKeys } from "@/lib/queryKeys";
 import { adminResidentAction, fetchAdminResidents } from "@/lib/queries/admin";
 
 // ─── Status pill helper ─────────────────────────────
-function statusPill(status) {
+function statusPill(status, colors) {
   const s = status?.toUpperCase();
   if (s === "APPROVED")
-    return { bg: "#D1FAE5", text: "#065F46", label: "Approved" };
+    return {
+      bg: colors.success + "1F",
+      text: colors.isDark ? colors.success : "#065F46",
+      label: "Approved",
+    };
   if (s === "PENDING")
-    return { bg: "#FEF3C7", text: "#92400E", label: "Pending" };
+    return {
+      bg: colors.warning + "1F",
+      text: colors.isDark ? colors.warning : "#92400E",
+      label: "Pending",
+    };
   if (s === "REJECTED")
-    return { bg: "#FEE2E2", text: "#991B1B", label: "Rejected" };
-  return { bg: "#F3F4F6", text: "#374151", label: status || "Unknown" };
+    return {
+      bg: colors.danger + "1F",
+      text: colors.isDark ? colors.danger : "#991B1B",
+      label: "Rejected",
+    };
+  return {
+    bg: colors.muted + "1F",
+    text: colors.muted,
+    label: status || "Unknown",
+  };
 }
 
 // ─── Resident Card ───────────────────────────────────
@@ -38,13 +53,20 @@ function ResidentCard({
   resident,
   onAction,
   showActions = false,
-  theme,
-  textColor,
-  muted,
-  tint,
+  colors,
 }) {
-  const isDark = theme === "dark";
-  const pill = statusPill(resident.status);
+  const {
+    cardBg,
+    text: textColor,
+    muted,
+    tintText,
+    tintSoft,
+    borderCol,
+    btnTextColor,
+    success,
+    danger,
+  } = colors;
+  const pill = statusPill(resident.status, colors);
   const subtypeLabel = resident.residentSubtype
     ? `${resident.residentSubtype.charAt(0)}${resident.residentSubtype
         .slice(1)
@@ -66,19 +88,14 @@ function ResidentCard({
       style={[
         styles.residentCard,
         {
-          backgroundColor: isDark ? "#1A1A1A" : "#fff",
-          borderColor: isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)",
+          backgroundColor: cardBg,
+          borderColor: borderCol,
         },
       ]}
     >
       <View style={styles.residentRow}>
-        <View
-          style={[
-            styles.avatar,
-            { backgroundColor: isDark ? "#252525" : "#EEF2FF" },
-          ]}
-        >
-          <Text style={[styles.avatarText, { color: "#6366F1" }]}>
+        <View style={[styles.avatar, { backgroundColor: tintSoft }]}>
+          <Text style={[styles.avatarText, { color: tintText }]}>
             {initials}
           </Text>
         </View>
@@ -104,8 +121,8 @@ function ResidentCard({
           </Text>
           <View style={styles.metaPillRow}>
             {subtypeLabel && (
-              <View style={[styles.metaPill, { backgroundColor: `${tint}15` }]}>
-                <Text style={[styles.metaPillText, { color: tint }]}>
+              <View style={[styles.metaPill, { backgroundColor: tintSoft }]}>
+                <Text style={[styles.metaPillText, { color: tintText }]}>
                   {subtypeLabel}
                 </Text>
               </View>
@@ -114,10 +131,10 @@ function ResidentCard({
               <View
                 style={[
                   styles.metaPill,
-                  { backgroundColor: "rgba(16,185,129,0.12)" },
+                  { backgroundColor: success + "1F" },
                 ]}
               >
-                <Text style={[styles.metaPillText, { color: "#10B981" }]}>
+                <Text style={[styles.metaPillText, { color: success }]}>
                   Primary
                 </Text>
               </View>
@@ -136,32 +153,27 @@ function ResidentCard({
         </View>
       </View>
       {(canApprove || canReject) && (
-        <View
-          style={[
-            styles.residentBtns,
-            {
-              borderTopColor: isDark
-                ? "rgba(255,255,255,0.07)"
-                : "rgba(0,0,0,0.06)",
-            },
-          ]}
-        >
+        <View style={[styles.residentBtns, { borderTopColor: borderCol }]}>
           {canApprove && (
             <TouchableOpacity
-              style={styles.approveBtn}
+              style={[styles.approveBtn, { backgroundColor: success }]}
               onPress={() => onAction(resident.id, "approve")}
             >
-              <Feather name="check" size={13} color="#ffffff" />
-              <Text style={styles.approveBtnText}>Approve</Text>
+              <Feather name="check" size={13} color={btnTextColor} />
+              <Text style={[styles.approveBtnText, { color: btnTextColor }]}>
+                Approve
+              </Text>
             </TouchableOpacity>
           )}
           {canReject && (
             <TouchableOpacity
-              style={styles.rejectBtn}
+              style={[styles.rejectBtn, { backgroundColor: danger }]}
               onPress={() => onAction(resident.id, "reject")}
             >
-              <Feather name="x" size={13} color="#ffffff" />
-              <Text style={styles.rejectBtnText}>Reject</Text>
+              <Feather name="x" size={13} color={btnTextColor} />
+              <Text style={[styles.rejectBtnText, { color: btnTextColor }]}>
+                Reject
+              </Text>
             </TouchableOpacity>
           )}
         </View>
@@ -175,19 +187,19 @@ function StatCard({
   icon,
   title,
   value,
-  color = "#6366F1",
-  theme,
+  color,
+  cardBg,
+  borderCol,
   textColor,
   muted,
 }) {
-  const isDark = theme === "dark";
   return (
     <View
       style={[
         styles.statCard,
         {
-          backgroundColor: isDark ? "#1A1A1A" : "#ffffff",
-          borderColor: isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)",
+          backgroundColor: cardBg,
+          borderColor: borderCol,
         },
       ]}
     >
@@ -201,14 +213,21 @@ function StatCard({
 }
 
 export default function AdminResidents() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const textColor = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
+  const colors = useThemeColors();
+  const {
+    bg,
+    cardBg,
+    text: textColor,
+    muted,
+    tint,
+    tintText,
+    tintSoft,
+    borderCol,
+    btnTextColor,
+    success,
+    warning,
+    danger,
+  } = colors;
   const insets = useSafeAreaInsets();
 
   const { token, communityId } = useAppContext();
@@ -337,6 +356,8 @@ export default function AdminResidents() {
         <TouchableOpacity
           onPress={() => router.push({ pathname: "/admin/add-member" })}
           style={[styles.addBtn, { backgroundColor: tint }]}
+          activeOpacity={0.8}
+          accessibilityLabel="Add resident"
         >
           <Feather name="user-plus" size={16} color="#fff" />
         </TouchableOpacity>
@@ -360,8 +381,9 @@ export default function AdminResidents() {
               icon="users"
               title="Total"
               value={stats.total}
-              color="#6366F1"
-              theme={theme}
+              color={tintText}
+              cardBg={cardBg}
+              borderCol={borderCol}
               textColor={textColor}
               muted={muted}
             />
@@ -369,8 +391,9 @@ export default function AdminResidents() {
               icon="clock"
               title="Pending"
               value={stats.pending}
-              color="#F59E0B"
-              theme={theme}
+              color={warning}
+              cardBg={cardBg}
+              borderCol={borderCol}
               textColor={textColor}
               muted={muted}
             />
@@ -378,8 +401,9 @@ export default function AdminResidents() {
               icon="user-check"
               title="Approved"
               value={stats.approved}
-              color="#10B981"
-              theme={theme}
+              color={success}
+              cardBg={cardBg}
+              borderCol={borderCol}
               textColor={textColor}
               muted={muted}
             />
@@ -387,8 +411,9 @@ export default function AdminResidents() {
               icon="user-x"
               title="Rejected"
               value={stats.rejected}
-              color="#EF4444"
-              theme={theme}
+              color={danger}
+              cardBg={cardBg}
+              borderCol={borderCol}
               textColor={textColor}
               muted={muted}
             />
@@ -418,7 +443,7 @@ export default function AdminResidents() {
                     <Text
                       style={[
                         styles.tabText,
-                        { color: isActive ? "#ffffff" : muted },
+                        { color: isActive ? btnTextColor : muted },
                       ]}
                     >
                       {tab.label}
@@ -430,14 +455,14 @@ export default function AdminResidents() {
                           {
                             backgroundColor: isActive
                               ? "rgba(255,255,255,0.25)"
-                              : `${tint}20`,
+                              : tintSoft,
                           },
                         ]}
                       >
                         <Text
                           style={[
                             styles.tabCountText,
-                            { color: isActive ? "#ffffff" : tint },
+                            { color: isActive ? btnTextColor : tintText },
                           ]}
                         >
                           {tab.count}
@@ -459,7 +484,7 @@ export default function AdminResidents() {
           >
             <View style={styles.listHeader}>
               <View style={styles.listHeaderLeft}>
-                <Feather name="users" size={16} color={tint} />
+                <Feather name="users" size={16} color={tintText} />
                 <Text style={[styles.listHeaderTitle, { color: textColor }]}>
                   {activeTab === "all"
                     ? "All Residents"
@@ -506,10 +531,7 @@ export default function AdminResidents() {
                       activeTab === "all" ||
                       activeTab === "rejected"
                     }
-                    theme={theme}
-                    textColor={textColor}
-                    muted={muted}
-                    tint={tint}
+                    colors={colors}
                   />
                 ))}
               </View>
@@ -550,6 +572,13 @@ const styles = StyleSheet.create({
     height: 36,
     borderRadius: 18,
     borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  addBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: "center",
     justifyContent: "center",
   },

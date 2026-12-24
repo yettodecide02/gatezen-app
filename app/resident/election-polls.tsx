@@ -19,8 +19,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import ConfirmModal from "@/components/ConfirmModal";
 import Toast from "@/components/Toast";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { useToast } from "@/hooks/useToast";
 import { useAppContext } from "@/contexts/AppContext";
 import { queryKeys } from "@/lib/queryKeys";
@@ -118,7 +117,7 @@ function ResultBar({
       <View
         style={[
           styles.barBg,
-          { backgroundColor: isDark ? "#252525" : "#F1F5F9" },
+          { backgroundColor: isDark ? "#0F141B" : "#F1F5F9" },
         ]}
       >
         <View
@@ -135,14 +134,21 @@ function ResultBar({
 // --- Poll Card ---
 function PollCard({
   poll,
-  isDark,
-  textColor,
-  muted,
-  tint,
-  borderCol,
+  colors,
   onVote,
 }) {
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
+  const {
+    isDark,
+    cardBg,
+    text: textColor,
+    muted,
+    tint,
+    tintText,
+    tintSoft,
+    borderCol,
+    btnTextColor,
+    success,
+  } = colors;
   const [expanded, setExpanded] = useState(false);
   const st = pollStatus(poll);
   const dl = daysLeft(poll.endDate);
@@ -170,11 +176,11 @@ function PollCard({
         <View
           style={[
             styles.activePulse,
-            { backgroundColor: isDark ? "#002A1A" : "#D1FAE5" },
+            { backgroundColor: success + "1A" },
           ]}
         >
-          <View style={styles.pulseDot} />
-          <Text style={styles.pulseText}>
+          <View style={[styles.pulseDot, { backgroundColor: success }]} />
+          <Text style={[styles.pulseText, { color: success }]}>
             Voting open{dl ? ` · ${dl}` : ""}
           </Text>
         </View>
@@ -186,10 +192,10 @@ function PollCard({
           <View
             style={[
               styles.pollIconWrap,
-              { backgroundColor: isDark ? "#1E1040" : "#EDE9FE" },
+              { backgroundColor: tintSoft },
             ]}
           >
-            <Feather name="check-square" size={17} color={tint} />
+            <Feather name="check-square" size={17} color={tintText} />
           </View>
           <View style={{ flex: 1 }}>
             <Text
@@ -210,7 +216,7 @@ function PollCard({
           <View
             style={[
               styles.statusPill,
-              { backgroundColor: isDark ? st.darkBg : st.bg },
+              { backgroundColor: st.color + "1F" },
             ]}
           >
             <Text style={[styles.statusPillText, { color: st.color }]}>
@@ -308,21 +314,23 @@ function PollCard({
               onPress={() => onVote(poll)}
               style={[styles.voteBtn, { backgroundColor: tint }]}
             >
-              <Feather name="check-square" size={14} color="#fff" />
-              <Text style={styles.voteBtnText}>Cast Your Vote</Text>
+              <Feather name="check-square" size={14} color={btnTextColor} />
+              <Text style={[styles.voteBtnText, { color: btnTextColor }]}>
+                Cast Your Vote
+              </Text>
             </TouchableOpacity>
           ) : hasVoted ? (
             <View
               style={[
                 styles.votedBanner,
                 {
-                  backgroundColor: isDark ? "#002A1A" : "#D1FAE5",
-                  borderColor: "#10B98130",
+                  backgroundColor: success + "1A",
+                  borderColor: success + "35",
                 },
               ]}
             >
-              <Feather name="check-circle" size={14} color="#10B981" />
-              <Text style={[styles.votedBannerText]}>
+              <Feather name="check-circle" size={14} color={success} />
+              <Text style={[styles.votedBannerText, { color: success }]}>
                 You have voted in this poll
               </Text>
             </View>
@@ -331,7 +339,7 @@ function PollCard({
               style={[
                 styles.votedBanner,
                 {
-                  backgroundColor: isDark ? "#1C1C2E" : "#F3F4F6",
+                  backgroundColor: muted + "18",
                   borderColor: borderCol,
                 },
               ]}
@@ -354,14 +362,19 @@ function VoteModal({
   visible,
   onClose,
   onVote,
-  theme,
-  textColor,
-  tint,
-  muted,
-  borderCol,
+  colors,
 }) {
-  const isDark = theme === "dark";
-  const sheetBg = isDark ? "#141414" : "#FFFFFF";
+  const {
+    elevatedBg: sheetBg,
+    fieldBg,
+    text: textColor,
+    tint,
+    tintText,
+    tintSoft,
+    muted,
+    borderCol,
+    borderStrong,
+  } = colors;
   const [selected, setSelected] = useState(null);
   const [loading, setLoading] = useState(false);
 
@@ -375,7 +388,7 @@ function VoteModal({
     try {
       await onVote(poll.id, selected);
       handleClose();
-    } catch (e) {
+    } catch {
       /* handled by parent */
     } finally {
       setLoading(false);
@@ -395,9 +408,9 @@ function VoteModal({
           <View style={[styles.sheetHeader, { borderBottomColor: borderCol }]}>
             <View style={styles.sheetHeaderLeft}>
               <View
-                style={[styles.sheetIconWrap, { backgroundColor: "#8B5CF615" }]}
+                style={[styles.sheetIconWrap, { backgroundColor: tintSoft }]}
               >
-                <Feather name="check-square" size={18} color={tint} />
+                <Feather name="check-square" size={18} color={tintText} />
               </View>
               <View>
                 <Text
@@ -437,16 +450,8 @@ function VoteModal({
                   style={[
                     styles.candidateOption,
                     {
-                      backgroundColor: sel
-                        ? col + "12"
-                        : isDark
-                          ? "#1A1A1A"
-                          : "#F8FAFC",
-                      borderColor: sel
-                        ? col
-                        : isDark
-                          ? "rgba(255,255,255,0.07)"
-                          : "rgba(0,0,0,0.06)",
+                      backgroundColor: sel ? col + "12" : fieldBg,
+                      borderColor: sel ? col : borderCol,
                       borderWidth: sel ? 1.5 : 1,
                     },
                   ]}
@@ -494,7 +499,7 @@ function VoteModal({
             <TouchableOpacity
               style={[
                 styles.btnOutline,
-                { borderColor: isDark ? "rgba(255,255,255,0.15)" : "#E2E8F0" },
+                { borderColor: borderStrong },
               ]}
               onPress={handleClose}
             >
@@ -532,16 +537,22 @@ function CreatePollModal({
   visible,
   onClose,
   onSubmit,
-  theme,
-  textColor,
-  tint,
-  muted,
-  borderCol,
+  colors,
 }) {
-  const isDark = theme === "dark";
-  const inputBg = isDark ? "#252525" : "#F8FAFC";
-  const inputBorder = isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.1)";
-  const sheetBg = isDark ? "#141414" : "#FFFFFF";
+  const {
+    elevatedBg: sheetBg,
+    fieldBg: inputBg,
+    cardBg,
+    text: textColor,
+    tint,
+    tintText,
+    tintSoft,
+    muted,
+    borderCol,
+    borderStrong: inputBorder,
+    danger,
+    btnTextColor,
+  } = colors;
 
   const [title, setTitle] = useState("");
   const [desc, setDesc] = useState("");
@@ -620,9 +631,9 @@ function CreatePollModal({
           <View style={[styles.sheetHeader, { borderBottomColor: borderCol }]}>
             <View style={styles.sheetHeaderLeft}>
               <View
-                style={[styles.sheetIconWrap, { backgroundColor: "#8B5CF615" }]}
+                style={[styles.sheetIconWrap, { backgroundColor: tintSoft }]}
               >
-                <Feather name="check-square" size={18} color={tint} />
+                <Feather name="check-square" size={18} color={tintText} />
               </View>
               <Text style={[styles.sheetTitle, { color: textColor }]}>
                 Create Poll
@@ -641,9 +652,19 @@ function CreatePollModal({
             showsVerticalScrollIndicator={false}
           >
             {!!error && (
-              <View style={styles.errorBanner}>
-                <Feather name="alert-circle" size={14} color="#EF4444" />
-                <Text style={styles.errorBannerText}>{error}</Text>
+              <View
+                style={[
+                  styles.errorBanner,
+                  {
+                    backgroundColor: danger + "18",
+                    borderColor: danger + "35",
+                  },
+                ]}
+              >
+                <Feather name="alert-circle" size={14} color={danger} />
+                <Text style={[styles.errorBannerText, { color: danger }]}>
+                  {error}
+                </Text>
               </View>
             )}
 
@@ -726,7 +747,7 @@ function CreatePollModal({
                   style={[
                     styles.candidateBlock,
                     {
-                      backgroundColor: isDark ? "#111111" : "#F8FAFC",
+                      backgroundColor: inputBg,
                       borderColor: borderCol,
                     },
                   ]}
@@ -758,8 +779,8 @@ function CreatePollModal({
                       style={[
                         styles.input,
                         {
-                          backgroundColor: isDark ? "#1A1A1A" : "#fff",
-                          borderColor: candidateErrs[c.id] ? "#EF4444" : inputBorder,
+                          backgroundColor: cardBg,
+                          borderColor: candidateErrs[c.id] ? danger : inputBorder,
                           color: textColor,
                         },
                       ]}
@@ -783,7 +804,7 @@ function CreatePollModal({
                       style={[
                         styles.input,
                         {
-                          backgroundColor: isDark ? "#1A1A1A" : "#fff",
+                          backgroundColor: cardBg,
                           borderColor: inputBorder,
                           color: textColor,
                         },
@@ -804,11 +825,11 @@ function CreatePollModal({
               onPress={addCandidate}
               style={[
                 styles.addCandidateBtn,
-                { borderColor: "#8B5CF650", backgroundColor: "#8B5CF610" },
+                { borderColor: tintText + "50", backgroundColor: tintSoft },
               ]}
             >
-              <Feather name="plus-circle" size={15} color={tint} />
-              <Text style={[styles.addCandidateText, { color: tint }]}>
+              <Feather name="plus-circle" size={15} color={tintText} />
+              <Text style={[styles.addCandidateText, { color: tintText }]}>
                 Add Candidate
               </Text>
             </TouchableOpacity>
@@ -818,7 +839,7 @@ function CreatePollModal({
             <TouchableOpacity
               style={[
                 styles.btnOutline,
-                { borderColor: isDark ? "rgba(255,255,255,0.15)" : "#E2E8F0" },
+                { borderColor: inputBorder },
               ]}
               onPress={handleClose}
             >
@@ -838,7 +859,7 @@ function CreatePollModal({
               onPress={handleSubmit}
               disabled={loading || !title.trim()}
             >
-              <Text style={styles.btnPrimaryText}>
+              <Text style={[styles.btnPrimaryText, { color: btnTextColor }]}>
                 {loading ? "Creating..." : "Create Poll"}
               </Text>
             </TouchableOpacity>
@@ -851,14 +872,19 @@ function CreatePollModal({
 
 // --- Main Component ---
 export default function ElectionPolls() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const textColor = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
+  const colors = useThemeColors();
+  const {
+    bg,
+    cardBg,
+    text: textColor,
+    tint,
+    tintText,
+    tintSoft,
+    muted,
+    borderCol,
+    btnTextColor,
+    danger,
+  } = colors;
   const insets = useSafeAreaInsets();
 
   const [activeTab, setActiveTab] = useState("active");
@@ -1129,14 +1155,14 @@ export default function ElectionPolls() {
                           {
                             backgroundColor: isActive
                               ? "rgba(255,255,255,0.25)"
-                              : "#8B5CF620",
+                              : tintSoft,
                           },
                         ]}
                       >
                         <Text
                           style={[
                             styles.tabCountText,
-                            { color: isActive ? "#fff" : tint },
+                            { color: isActive ? btnTextColor : tintText },
                           ]}
                         >
                           {stats[t.key]}
@@ -1186,11 +1212,7 @@ export default function ElectionPolls() {
                   <PollCard
                     key={p.id}
                     poll={p}
-                    isDark={isDark}
-                    textColor={textColor}
-                    muted={muted}
-                    tint={tint}
-                    borderCol={borderCol}
+                    colors={colors}
                     onVote={(poll) => setVotingPoll(poll)}
                     onDelete={(id) => setDeleteConfirmId(id)}
                   />
@@ -1205,11 +1227,7 @@ export default function ElectionPolls() {
         visible={showCreateModal}
         onClose={() => setShowCreateModal(false)}
         onSubmit={handleCreate}
-        theme={theme}
-        textColor={textColor}
-        tint={tint}
-        muted={muted}
-        borderCol={borderCol}
+        colors={colors}
       />
 
       <VoteModal
@@ -1217,11 +1235,7 @@ export default function ElectionPolls() {
         visible={!!votingPoll}
         onClose={() => setVotingPoll(null)}
         onVote={handleVote}
-        theme={theme}
-        textColor={textColor}
-        tint={tint}
-        muted={muted}
-        borderCol={borderCol}
+        colors={colors}
       />
 
       <ConfirmModal
@@ -1229,7 +1243,7 @@ export default function ElectionPolls() {
         title="Delete Poll"
         message="Are you sure you want to delete this poll? All votes will be permanently lost."
         confirmLabel="Delete"
-        confirmColor="#EF4444"
+        confirmColor={danger}
         icon="trash-2"
         loading={deleting}
         onConfirm={confirmDelete}
@@ -1273,15 +1287,6 @@ const styles = StyleSheet.create({
   },
   headerTitle: { fontSize: 20, fontWeight: "700", letterSpacing: -0.3 },
   headerSub: { fontSize: 12, marginTop: 1 },
-  headerBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 12,
-  },
-  headerBtnText: { fontSize: 13, fontWeight: "600", color: "#ffffff" },
   scroll: { flex: 1 },
   content: {
     paddingHorizontal: 16,
@@ -1332,16 +1337,6 @@ const styles = StyleSheet.create({
   listCount: { fontSize: 12, fontWeight: "600" },
   emptyState: { alignItems: "center", paddingVertical: 32, gap: 10 },
   emptyText: { fontSize: 13 },
-  emptyCreateBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 12,
-    marginTop: 8,
-  },
-  emptyCreateBtnText: { fontSize: 13, fontWeight: "600", color: "#fff" },
   // Poll card
   pollCard: { borderRadius: 14, borderWidth: 1, overflow: "hidden" },
   activePulse: {
@@ -1445,16 +1440,6 @@ const styles = StyleSheet.create({
     color: "#10B981",
     flex: 1,
   },
-  deleteActionBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 7,
-    paddingVertical: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  deleteActionText: { fontSize: 13, fontWeight: "600", color: "#EF4444" },
   // Vote modal
   voteInstructions: { fontSize: 13, lineHeight: 20, marginBottom: 16 },
   candidateOption: {
@@ -1590,13 +1575,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "#FEE2E2",
+    borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: 10,
     marginBottom: 14,
   },
-  errorBannerText: { fontSize: 13, color: "#991B1B", flex: 1 },
+  errorBannerText: { fontSize: 13, flex: 1 },
   inputGroup: { marginBottom: 16 },
   inputLabel: {
     fontSize: 11,

@@ -7,14 +7,18 @@ const USER_KEY = "user";
 // ── Logout side-effect registry ───────────────────────────────
 // Modules that need to clean up on logout (e.g. overstayLimits cache)
 // register a callback here to avoid circular imports.
-const _logoutCallbacks: Array<() => void> = [];
+const _logoutCallbacks: (() => void)[] = [];
 
 export function registerLogoutCallback(cb: () => void) {
   if (!_logoutCallbacks.includes(cb)) _logoutCallbacks.push(cb);
 }
 
 export async function getToken() {
-  return AsyncStorage.getItem(TOKEN_KEY);
+  try {
+    return await AsyncStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
 }
 
 export async function setToken(token: string) {
@@ -30,9 +34,13 @@ export async function clearUser() {
 }
 
 export async function isAuthed() {
-  const token = await getToken();
-  const user = await getUser();
-  return !!(token && user);
+  try {
+    const token = await getToken();
+    const user = await getUser();
+    return !!(token && user);
+  } catch {
+    return false;
+  }
 }
 
 export async function setUser(user: unknown) {
@@ -106,20 +114,14 @@ export async function logout() {
     return _logoutInFlight;
   }
   _logoutInFlight = (async () => {
+    let currentToken: string | null = null;
     try {
-      const currentToken = await getToken();
-      await clearToken();
-      await clearUser();
-      if (currentToken) {
-        const { unregisterPushNotifications } = await import("@/lib/notifications");
-        await unregisterPushNotifications(currentToken).catch(() => {});
-      }
+      currentToken = await getToken();
+      await Promise.allSettled([clearToken(), clearUser()]);
     } catch {}
 
-    try {
-      await supabase.auth.signOut();
-    } catch {}
-    // Run all registered cleanup callbacks (e.g. clear AppContext, clear overstay cache)
+    // Run all registered cleanup callbacks immediately so local state is wiped
+    // even if the device is offline or the backend is slow.
     _logoutCallbacks.forEach((cb) => {
       try {
         cb();
@@ -127,6 +129,17 @@ export async function logout() {
         console.error("Logout callback error:", e);
       }
     });
+
+    // Best-effort remote cleanup with bounded timeouts (never block logout navigation)
+    if (currentToken) {
+      import("@/lib/notifications")
+        .then(({ unregisterPushNotifications }) =>
+          unregisterPushNotifications(currentToken as string),
+        )
+        .catch(() => {});
+    }
+
+    supabase.auth.signOut().catch(() => {});
   })().finally(() => {
     _logoutInFlight = null;
   });

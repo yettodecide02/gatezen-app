@@ -14,8 +14,7 @@ import { router } from "expo-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useThemeColor } from "@/hooks/useThemeColor";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { useAppContext } from "@/contexts/AppContext";
 import { queryKeys } from "@/lib/queryKeys";
 import {
@@ -26,29 +25,6 @@ import {
 import Toast from "@/components/Toast";
 import { useToast } from "@/hooks/useToast";
 
-// --- Status config ---
-const STATUS_CONFIG = {
-  SUBMITTED: {
-    icon: "clock",
-    color: "#F59E0B",
-    bg: "#FEF3C7",
-    label: "Submitted",
-  },
-  IN_PROGRESS: {
-    icon: "play-circle",
-    color: "#3B82F6",
-    bg: "#DBEAFE",
-    label: "In Progress",
-  },
-  RESOLVED: {
-    icon: "check-circle",
-    color: "#10B981",
-    bg: "#D1FAE5",
-    label: "Resolved",
-  },
-  CLOSED: { icon: "x-circle", color: "#6B7280", bg: "#F3F4F6", label: "Close" },
-};
-
 // --- Allowed status transitions (strictly forward) ---
 const ALLOWED_TRANSITIONS = {
   SUBMITTED: ["IN_PROGRESS"],
@@ -57,46 +33,94 @@ const ALLOWED_TRANSITIONS = {
   CLOSED: [],
 };
 
-function getStatusPill(status) {
-  const s = status?.toUpperCase();
-  if (s === "RESOLVED") return { bg: "#D1FAE5", text: "#065F46" };
-  if (s === "IN_PROGRESS") return { bg: "#DBEAFE", text: "#1E40AF" };
-  if (s === "SUBMITTED" || s === "PENDING")
-    return { bg: "#FEF3C7", text: "#92400E" };
-  if (s === "CLOSED") return { bg: "#F3F4F6", text: "#374151" };
-  return { bg: "#F3F4F6", text: "#374151" };
+function getStatusConfig(colors) {
+  return {
+    SUBMITTED: {
+      icon: "clock",
+      color: colors.warning,
+      bg: colors.warning + "1F",
+      label: "Submitted",
+    },
+    IN_PROGRESS: {
+      icon: "play-circle",
+      color: colors.info,
+      bg: colors.info + "1F",
+      label: "In Progress",
+    },
+    RESOLVED: {
+      icon: "check-circle",
+      color: colors.success,
+      bg: colors.success + "1F",
+      label: "Resolved",
+    },
+    CLOSED: {
+      icon: "x-circle",
+      color: colors.muted,
+      bg: colors.muted + "1F",
+      label: "Close",
+    },
+  };
 }
 
-function getPriorityColor(priority) {
+function getStatusPill(status, colors) {
+  const s = status?.toUpperCase();
+  if (s === "RESOLVED")
+    return {
+      bg: colors.success + "1F",
+      text: colors.isDark ? colors.success : "#065F46",
+    };
+  if (s === "IN_PROGRESS")
+    return {
+      bg: colors.info + "1F",
+      text: colors.isDark ? colors.info : "#1E40AF",
+    };
+  if (s === "SUBMITTED" || s === "PENDING")
+    return {
+      bg: colors.warning + "1F",
+      text: colors.isDark ? colors.warning : "#92400E",
+    };
+  return { bg: colors.muted + "1F", text: colors.muted };
+}
+
+function getPriorityColor(priority, colors) {
   switch (priority?.toLowerCase()) {
     case "high":
-      return "#EF4444";
+      return colors.danger;
     case "medium":
-      return "#F59E0B";
+      return colors.warning;
     case "low":
-      return "#10B981";
+      return colors.success;
     default:
-      return "#6B7280";
+      return colors.muted;
   }
 }
 
 // --- Maintenance Card ---
 function MaintenanceCard({
   item,
-  theme,
-  textColor,
-  muted,
-  tint,
+  colors,
+  statusConfig,
   onStatusUpdate,
   updateLoading,
   onAddComment,
-  borderCol,
 }) {
-  const isDark = theme === "dark";
+  const {
+    cardBg,
+    fieldBg,
+    text: textColor,
+    muted,
+    tint,
+    tintText,
+    tintSoft,
+    borderCol,
+    borderStrong,
+    warning,
+    btnTextColor,
+  } = colors;
   const [showComments, setShowComments] = useState(false);
   const [commentText, setCommentText] = useState("");
   const [commentLoading, setCommentLoading] = useState(false);
-  const pill = getStatusPill(item.status);
+  const pill = getStatusPill(item.status, colors);
 
   const handleSubmitComment = async () => {
     if (!commentText.trim()) return;
@@ -111,15 +135,15 @@ function MaintenanceCard({
       style={[
         styles.mCard,
         {
-          backgroundColor: isDark ? "#1A1A1A" : "#FFFFFF",
+          backgroundColor: cardBg,
           borderColor: borderCol,
         },
       ]}
     >
       {/* Card header row */}
       <View style={styles.mCardTop}>
-        <View style={[styles.mIconCircle, { backgroundColor: "#FEF3C7" }]}>
-          <Feather name="tool" size={15} color="#D97706" />
+        <View style={[styles.mIconCircle, { backgroundColor: warning + "1A" }]}>
+          <Feather name="tool" size={15} color={warning} />
         </View>
         <View style={styles.mCardInfo}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -133,7 +157,7 @@ function MaintenanceCard({
               <View
                 style={[
                   styles.priorityDot,
-                  { backgroundColor: getPriorityColor(item.priority) },
+                  { backgroundColor: getPriorityColor(item.priority, colors) },
                 ]}
               />
             )}
@@ -184,7 +208,7 @@ function MaintenanceCard({
 
       {/* Status Action Buttons */}
       <View style={[styles.mActions, { borderTopColor: borderCol }]}>
-        {Object.entries(STATUS_CONFIG).map(([status, cfg]) => {
+        {Object.entries(statusConfig).map(([status, cfg]) => {
           const currentStatus = item.status?.toUpperCase();
           if (!ALLOWED_TRANSITIONS[currentStatus]?.includes(status))
             return null;
@@ -213,8 +237,8 @@ function MaintenanceCard({
         onPress={() => setShowComments((v) => !v)}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <Feather name="message-circle" size={13} color={tint} />
-          <Text style={[styles.commentToggleText, { color: tint }]}>
+          <Feather name="message-circle" size={13} color={tintText} />
+          <Text style={[styles.commentToggleText, { color: tintText }]}>
             {item.comments?.length || 0} Comment
             {(item.comments?.length || 0) !== 1 ? "s" : ""}
           </Text>
@@ -236,14 +260,7 @@ function MaintenanceCard({
             item.comments.map((c) => (
               <View
                 key={c.id}
-                style={[
-                  styles.commentItem,
-                  {
-                    backgroundColor: isDark
-                      ? "rgba(255,255,255,0.04)"
-                      : "rgba(0,0,0,0.03)",
-                  },
-                ]}
+                style={[styles.commentItem, { backgroundColor: fieldBg }]}
               >
                 <View style={styles.commentHeader}>
                   <View
@@ -257,8 +274,17 @@ function MaintenanceCard({
                       {c.user?.name || "Unknown"}
                     </Text>
                     {c.user?.role === "ADMIN" && (
-                      <View style={styles.adminBadge}>
-                        <Text style={styles.adminBadgeText}>Admin</Text>
+                      <View
+                        style={[
+                          styles.adminBadge,
+                          { backgroundColor: tintSoft },
+                        ]}
+                      >
+                        <Text
+                          style={[styles.adminBadgeText, { color: tintText }]}
+                        >
+                          Admin
+                        </Text>
                       </View>
                     )}
                   </View>
@@ -277,13 +303,9 @@ function MaintenanceCard({
               style={[
                 styles.commentInput,
                 {
-                  backgroundColor: isDark
-                    ? "rgba(255,255,255,0.06)"
-                    : "rgba(0,0,0,0.04)",
+                  backgroundColor: fieldBg,
                   color: textColor,
-                  borderColor: isDark
-                    ? "rgba(255,255,255,0.12)"
-                    : "rgba(0,0,0,0.1)",
+                  borderColor: borderStrong,
                 },
               ]}
               placeholder="Add a comment..."
@@ -303,7 +325,7 @@ function MaintenanceCard({
               onPress={handleSubmitComment}
               disabled={commentLoading || !commentText.trim()}
             >
-              <Feather name="send" size={14} color="#fff" />
+              <Feather name="send" size={14} color={btnTextColor} />
             </TouchableOpacity>
           </View>
         </View>
@@ -317,19 +339,19 @@ function StatCard({
   icon,
   title,
   value,
-  color = "#6366F1",
-  theme,
+  color,
+  cardBg,
+  borderCol,
   textColor,
   muted,
 }) {
-  const isDark = theme === "dark";
   return (
     <View
       style={[
         styles.statCard,
         {
-          backgroundColor: isDark ? "#1A1A1A" : "#FFFFFF",
-          borderColor: isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)",
+          backgroundColor: cardBg,
+          borderColor: borderCol,
         },
       ]}
     >
@@ -344,14 +366,22 @@ function StatCard({
 
 // --- Main Component ---
 export default function AdminMaintenance() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const textColor = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
+  const colors = useThemeColors();
+  const {
+    bg,
+    cardBg,
+    text: textColor,
+    muted,
+    tint,
+    tintText,
+    tintSoft,
+    borderCol,
+    btnTextColor,
+    success,
+    warning,
+    info,
+  } = colors;
+  const statusConfig = getStatusConfig(colors);
   const insets = useSafeAreaInsets();
 
   const { token, communityId, enabledFeatures } = useAppContext();
@@ -391,7 +421,7 @@ export default function AdminMaintenance() {
         queryKey: queryKeys.admin.maintenance(communityId ?? ""),
       });
       showSuccess(
-        `Status updated to ${STATUS_CONFIG[status]?.label || status}`,
+        `Status updated to ${statusConfig[status]?.label || status}`,
       );
     },
     onError: (e) =>
@@ -477,7 +507,7 @@ export default function AdminMaintenance() {
         <Feather
           name="tool"
           size={32}
-          color={tint}
+          color={tintText}
           style={{ opacity: 0.5, marginBottom: 12 }}
         />
         <Text style={{ fontSize: 14, color: muted }}>
@@ -536,8 +566,9 @@ export default function AdminMaintenance() {
               icon="tool"
               title="Total"
               value={stats.total}
-              color="#6366F1"
-              theme={theme}
+              color={tintText}
+              cardBg={cardBg}
+              borderCol={borderCol}
               textColor={textColor}
               muted={muted}
             />
@@ -545,8 +576,9 @@ export default function AdminMaintenance() {
               icon="clock"
               title="Pending"
               value={stats.pending}
-              color="#F59E0B"
-              theme={theme}
+              color={warning}
+              cardBg={cardBg}
+              borderCol={borderCol}
               textColor={textColor}
               muted={muted}
             />
@@ -554,8 +586,9 @@ export default function AdminMaintenance() {
               icon="play-circle"
               title="In Progress"
               value={stats.inProgress}
-              color="#3B82F6"
-              theme={theme}
+              color={info}
+              cardBg={cardBg}
+              borderCol={borderCol}
               textColor={textColor}
               muted={muted}
             />
@@ -563,8 +596,9 @@ export default function AdminMaintenance() {
               icon="check-circle"
               title="Resolved"
               value={stats.resolved}
-              color="#10B981"
-              theme={theme}
+              color={success}
+              cardBg={cardBg}
+              borderCol={borderCol}
               textColor={textColor}
               muted={muted}
             />
@@ -594,7 +628,7 @@ export default function AdminMaintenance() {
                     <Text
                       style={[
                         styles.tabText,
-                        { color: isActive ? "#ffffff" : muted },
+                        { color: isActive ? btnTextColor : muted },
                       ]}
                     >
                       {tab.label}
@@ -606,14 +640,14 @@ export default function AdminMaintenance() {
                           {
                             backgroundColor: isActive
                               ? "rgba(255,255,255,0.25)"
-                              : tint + "20",
+                              : tintSoft,
                           },
                         ]}
                       >
                         <Text
                           style={[
                             styles.tabCountText,
-                            { color: isActive ? "#ffffff" : tint },
+                            { color: isActive ? btnTextColor : tintText },
                           ]}
                         >
                           {tab.count}
@@ -637,7 +671,7 @@ export default function AdminMaintenance() {
               <View
                 style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
               >
-                <Feather name="tool" size={16} color={tint} />
+                <Feather name="tool" size={16} color={tintText} />
                 <Text style={[styles.listHeaderTitle, { color: textColor }]}>
                   {activeTab === "all"
                     ? "All Requests"
@@ -673,11 +707,8 @@ export default function AdminMaintenance() {
                   <MaintenanceCard
                     key={item.id}
                     item={item}
-                    theme={theme}
-                    textColor={textColor}
-                    muted={muted}
-                    tint={tint}
-                    borderCol={borderCol}
+                    colors={colors}
+                    statusConfig={statusConfig}
                     onStatusUpdate={handleStatusUpdate}
                     updateLoading={updateLoading[item.id]}
                     onAddComment={handleAddComment}
@@ -850,12 +881,11 @@ const styles = StyleSheet.create({
   },
   commentAuthor: { fontSize: 12, fontWeight: "600" },
   adminBadge: {
-    backgroundColor: "#6366F120",
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
   },
-  adminBadgeText: { fontSize: 9, fontWeight: "700", color: "#6366F1" },
+  adminBadgeText: { fontSize: 9, fontWeight: "700" },
   commentTime: { fontSize: 10 },
   commentText: { fontSize: 12, lineHeight: 18 },
   addCommentRow: {

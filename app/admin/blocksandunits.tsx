@@ -1,5 +1,5 @@
 ﻿// @ts-nocheck
-import React, { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   StyleSheet,
   Text,
@@ -16,8 +16,7 @@ import {
 import { Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useThemeColor } from "@/hooks/useThemeColor";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Toast from "@/components/Toast";
 import ConfirmModal from "@/components/ConfirmModal";
@@ -34,15 +33,17 @@ import {
 } from "@/lib/queries/admin";
 
 export default function BlocksAndUnits() {
-  const theme = useColorScheme() ?? "light";
-  const bg = useThemeColor({}, "background");
-  const textColor = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
+  const {
+    bg,
+    cardBg,
+    fieldBg,
+    text: textColor,
+    muted,
+    tint,
+    borderCol,
+    danger,
+  } = useThemeColors();
   const insets = useSafeAreaInsets();
-  const isDark = theme === "dark";
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
 
   const [collapsedBlocks, setCollapsedBlocks] = useState({});
 
@@ -62,7 +63,7 @@ export default function BlocksAndUnits() {
   const [blockNameErr, setBlockNameErr] = useState("");
   const [unitNumberErr, setUnitNumberErr] = useState("");
 
-  const { toast, showError, showSuccess, showInfo, hideToast } = useToast();
+  const { toast, showError, showSuccess, hideToast } = useToast();
   const { user, token } = useAppContext();
   const queryClient = useQueryClient();
   const blocksKey = queryKeys.admin.blocksAndUnits(user?.communityId ?? "");
@@ -536,15 +537,15 @@ export default function BlocksAndUnits() {
                   style={[
                     styles.fieldRow,
                     {
-                      borderColor: blockNameErr ? "#EF4444" : borderCol,
-                      backgroundColor: isDark ? "#111111" : "#F8FAFC",
+                      borderColor: blockNameErr ? danger : borderCol,
+                      backgroundColor: fieldBg,
                     },
                   ]}
                 >
                   <Feather
                     name="grid"
                     size={16}
-                    color={blockNameErr ? "#EF4444" : muted}
+                    color={blockNameErr ? danger : muted}
                   />
                   <TextInput
                     style={[styles.fieldInput, { color: textColor }]}
@@ -573,7 +574,7 @@ export default function BlocksAndUnits() {
                     styles.fieldRow,
                     {
                       borderColor: borderCol,
-                      backgroundColor: isDark ? "#111111" : "#F8FAFC",
+                      backgroundColor: fieldBg,
                       alignItems: "flex-start",
                       paddingVertical: 10,
                     },
@@ -673,7 +674,7 @@ export default function BlocksAndUnits() {
                       styles.fieldRow,
                       {
                         borderColor: borderCol,
-                        backgroundColor: isDark ? "#111111" : "#F8FAFC",
+                        backgroundColor: fieldBg,
                       },
                     ]}
                   >
@@ -721,15 +722,15 @@ export default function BlocksAndUnits() {
                       style={[
                         styles.fieldRow,
                         {
-                          borderColor: unitNumberErr ? "#EF4444" : borderCol,
-                          backgroundColor: isDark ? "#111111" : "#F8FAFC",
+                          borderColor: unitNumberErr ? danger : borderCol,
+                          backgroundColor: fieldBg,
                         },
                       ]}
                     >
                       <Feather
                         name="home"
                         size={16}
-                        color={unitNumberErr ? "#EF4444" : muted}
+                        color={unitNumberErr ? danger : muted}
                       />
                       <TextInput
                         style={[styles.fieldInput, { color: textColor }]}
@@ -938,7 +939,7 @@ const styles = StyleSheet.create({
   unitNum: { fontSize: 12, fontWeight: "600" },
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
+    backgroundColor: "rgba(2,6,23,0.58)",
     justifyContent: "flex-end",
     alignItems: "center",
   },

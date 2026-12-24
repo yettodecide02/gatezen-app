@@ -13,8 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 import Toast from "@/components/Toast";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { useToast } from "@/hooks/useToast";
 import { useAppContext } from "@/contexts/AppContext";
 import { queryKeys } from "@/lib/queryKeys";
@@ -71,7 +70,15 @@ function aggregateAnswers(questions, responses) {
 
 // ─── Bar component ───────────────────────────────────────────
 
-function OptionBar({ label, count, total, color, isDark, textColor, muted }) {
+function OptionBar({
+  label,
+  count,
+  total,
+  color,
+  fieldBg,
+  textColor,
+  muted,
+}) {
   const pct = total > 0 ? Math.round((count / total) * 100) : 0;
   return (
     <View style={barStyles.row}>
@@ -83,12 +90,7 @@ function OptionBar({ label, count, total, color, isDark, textColor, muted }) {
           {count} · {pct}%
         </Text>
       </View>
-      <View
-        style={[
-          barStyles.track,
-          { backgroundColor: isDark ? "#252525" : "#F1F5F9" },
-        ]}
-      >
+      <View style={[barStyles.track, { backgroundColor: fieldBg }]}>
         <View
           style={[barStyles.fill, { backgroundColor: color, width: `${pct}%` }]}
         />
@@ -115,13 +117,14 @@ const barStyles = StyleSheet.create({
 function QuestionCard({
   item,
   isDark,
+  cardBg,
+  fieldBg,
   textColor,
   muted,
   borderCol,
   tint,
   index,
 }) {
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
   const { question: q, answers } = item;
   const total = answers.length;
 
@@ -160,7 +163,7 @@ function QuestionCard({
               count={counts[opt] || 0}
               total={total}
               color={COLORS[i % COLORS.length]}
-              isDark={isDark}
+              fieldBg={fieldBg}
               textColor={textColor}
               muted={muted}
             />
@@ -183,7 +186,7 @@ function QuestionCard({
             count={yesCount}
             total={total}
             color="#10B981"
-            isDark={isDark}
+            fieldBg={fieldBg}
             textColor={textColor}
             muted={muted}
           />
@@ -192,7 +195,7 @@ function QuestionCard({
             count={noCount}
             total={total}
             color="#EF4444"
-            isDark={isDark}
+            fieldBg={fieldBg}
             textColor={textColor}
             muted={muted}
           />
@@ -229,7 +232,7 @@ function QuestionCard({
                 count={dist[star]}
                 total={total}
                 color="#F59E0B"
-                isDark={isDark}
+                fieldBg={fieldBg}
                 textColor={textColor}
                 muted={muted}
               />
@@ -255,7 +258,7 @@ function QuestionCard({
               style={[
                 tStyles.textBubble,
                 {
-                  backgroundColor: isDark ? "#252525" : "#F8FAFC",
+                  backgroundColor: fieldBg,
                   borderColor: borderCol,
                 },
               ]}
@@ -305,10 +308,7 @@ function QuestionCard({
         <View style={{ flex: 1 }}>
           <Text style={[styles.qText, { color: textColor }]}>{q.question}</Text>
           <View
-            style={[
-              styles.qTypePill,
-              { backgroundColor: isDark ? "#252525" : "#F1F5F9" },
-            ]}
+            style={[styles.qTypePill, { backgroundColor: fieldBg }]}
           >
             <Feather
               name={typeIcon[q.type] || "circle"}
@@ -320,12 +320,7 @@ function QuestionCard({
             </Text>
           </View>
         </View>
-        <View
-          style={[
-            styles.respCountBadge,
-            { backgroundColor: isDark ? "#252525" : "#F1F5F9" },
-          ]}
-        >
+        <View style={[styles.respCountBadge, { backgroundColor: fieldBg }]}>
           <Text style={[styles.respCountText, { color: muted }]}>
             {total} resp.
           </Text>
@@ -377,7 +372,7 @@ const tStyles = StyleSheet.create({
 function ResidentCard({
   response,
   questions,
-  isDark,
+  fieldBg,
   textColor,
   muted,
   borderCol,
@@ -428,12 +423,7 @@ function ResidentCard({
             </Text>
           ) : null}
         </View>
-        <View
-          style={[
-            rcStyles.countBadge,
-            { backgroundColor: isDark ? "#252525" : "#F1F5F9" },
-          ]}
-        >
+        <View style={[rcStyles.countBadge, { backgroundColor: fieldBg }]}>
           <Text style={[rcStyles.countText, { color: muted }]}>
             {answeredCount}/{questions.length} answered
           </Text>
@@ -523,18 +513,20 @@ const tabStyles = StyleSheet.create({
 
 export default function SurveyResults() {
   const { id } = useLocalSearchParams();
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const textColor = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
+  const {
+    isDark,
+    bg,
+    cardBg,
+    fieldBg,
+    text: textColor,
+    tintText: tint,
+    muted,
+    borderCol,
+  } = useThemeColors();
   const insets = useSafeAreaInsets();
 
   const [view, setView] = useState<"results" | "residents">("results");
-  const { toast, showError, hideToast } = useToast();
+  const { toast, hideToast } = useToast();
   const { token } = useAppContext();
 
   const { data: survey, isLoading: loading } = useQuery({
@@ -790,6 +782,8 @@ export default function SurveyResults() {
                   item={item}
                   index={idx}
                   isDark={isDark}
+                  cardBg={cardBg}
+                  fieldBg={fieldBg}
                   textColor={textColor}
                   muted={muted}
                   borderCol={borderCol}
@@ -826,7 +820,7 @@ export default function SurveyResults() {
                   key={r.id}
                   response={r}
                   questions={questions}
-                  isDark={isDark}
+                  fieldBg={fieldBg}
                   textColor={textColor}
                   muted={muted}
                   borderCol={borderCol}

@@ -1,11 +1,10 @@
 ﻿// @ts-nocheck
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   StyleSheet,
   Text,
   View,
   TouchableOpacity,
-  Pressable,
   ScrollView,
   RefreshControl,
   Modal,
@@ -18,8 +17,7 @@ import { router } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useThemeColor } from "@/hooks/useThemeColor";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import Toast from "@/components/Toast";
 import ConfirmModal from "@/components/ConfirmModal";
 import { useToast } from "@/hooks/useToast";
@@ -34,15 +32,15 @@ import {
 // --- Announcement Card ---
 function AnnouncementCard({
   announcement,
-  theme,
+  cardBg,
   textColor,
   muted,
   onDelete,
-  tint,
+  tintText,
+  tintSoft,
   borderCol,
+  danger,
 }) {
-  const isDark = theme === "dark";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
   const formatDate = (d) =>
     new Date(d).toLocaleDateString("en-US", {
       year: "numeric",
@@ -57,8 +55,8 @@ function AnnouncementCard({
       ]}
     >
       <View style={styles.annCardHeader}>
-        <View style={[styles.annIconWrap, { backgroundColor: tint + "15" }]}>
-          <Feather name="bell" size={15} color={tint} />
+        <View style={[styles.annIconWrap, { backgroundColor: tintSoft }]}>
+          <Feather name="bell" size={15} color={tintText} />
         </View>
         <View style={styles.annHeaderInfo}>
           <Text
@@ -75,10 +73,16 @@ function AnnouncementCard({
           </View>
         </View>
         <TouchableOpacity
-          style={[styles.delBtn, { borderColor: "#FEE2E2" }]}
+          style={[
+            styles.delBtn,
+            {
+              borderColor: danger + "35",
+              backgroundColor: danger + "12",
+            },
+          ]}
           onPress={() => onDelete(announcement.id)}
         >
-          <Feather name="trash-2" size={14} color="#EF4444" />
+          <Feather name="trash-2" size={14} color={danger} />
         </TouchableOpacity>
       </View>
       <Text style={[styles.annContent, { color: muted }]} numberOfLines={3}>
@@ -93,13 +97,18 @@ function CreateAnnouncementModal({
   visible,
   onClose,
   onSubmit,
-  theme,
+  elevatedBg,
+  fieldBg,
   textColor,
   tint,
+  tintText,
+  tintSoft,
   muted,
   borderCol,
+  borderStrong,
+  danger,
+  btnTextColor,
 }) {
-  const isDark = theme === "dark";
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [loading, setLoading] = useState(false);
@@ -141,9 +150,6 @@ function CreateAnnouncementModal({
     setContentErr("");
     onClose();
   };
-  const inputBg = isDark ? "#252525" : "#F8FAFC";
-  const inputBorder = isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.1)";
-  const sheetBg = isDark ? "#141414" : "#FFFFFF";
 
   return (
     <Modal visible={visible} transparent animationType="slide">
@@ -152,19 +158,18 @@ function CreateAnnouncementModal({
           behavior={Platform.OS === "ios" ? "padding" : "height"}
           style={{ width: "100%" }}
         >
-          <View style={[styles.sheet, { backgroundColor: sheetBg }]}>
-            <View style={styles.sheetHandle} />
+          <View style={[styles.sheet, { backgroundColor: elevatedBg }]}>
+            <View
+              style={[styles.sheetHandle, { backgroundColor: borderStrong }]}
+            />
             <View
               style={[styles.sheetHeader, { borderBottomColor: borderCol }]}
             >
               <View style={styles.sheetHeaderLeft}>
                 <View
-                  style={[
-                    styles.sheetIconWrap,
-                    { backgroundColor: tint + "15" },
-                  ]}
+                  style={[styles.sheetIconWrap, { backgroundColor: tintSoft }]}
                 >
-                  <Feather name="bell" size={18} color={tint} />
+                  <Feather name="bell" size={18} color={tintText} />
                 </View>
                 <Text style={[styles.sheetTitle, { color: textColor }]}>
                   New Announcement
@@ -183,9 +188,19 @@ function CreateAnnouncementModal({
               keyboardShouldPersistTaps="handled"
             >
               {!!error && (
-                <View style={styles.errorBanner}>
-                  <Feather name="alert-circle" size={14} color="#EF4444" />
-                  <Text style={styles.errorBannerText}>{error}</Text>
+                <View
+                  style={[
+                    styles.errorBanner,
+                    {
+                      backgroundColor: danger + "18",
+                      borderColor: danger + "35",
+                    },
+                  ]}
+                >
+                  <Feather name="alert-circle" size={14} color={danger} />
+                  <Text style={[styles.errorBannerText, { color: danger }]}>
+                    {error}
+                  </Text>
                 </View>
               )}
               <View style={styles.inputGroup}>
@@ -194,8 +209,8 @@ function CreateAnnouncementModal({
                   style={[
                     styles.input,
                     {
-                      backgroundColor: inputBg,
-                      borderColor: inputBorder,
+                      backgroundColor: fieldBg,
+                      borderColor: titleErr ? danger : borderStrong,
                       color: textColor,
                     },
                   ]}
@@ -214,8 +229,8 @@ function CreateAnnouncementModal({
                   style={[
                     styles.textarea,
                     {
-                      backgroundColor: inputBg,
-                      borderColor: inputBorder,
+                      backgroundColor: fieldBg,
+                      borderColor: contentErr ? danger : borderStrong,
                       color: textColor,
                     },
                   ]}
@@ -234,12 +249,7 @@ function CreateAnnouncementModal({
             </ScrollView>
             <View style={[styles.sheetFooter, { borderTopColor: borderCol }]}>
               <TouchableOpacity
-                style={[
-                  styles.btnOutline,
-                  {
-                    borderColor: isDark ? "rgba(255,255,255,0.15)" : "#E2E8F0",
-                  },
-                ]}
+                style={[styles.btnOutline, { borderColor: borderStrong }]}
                 onPress={handleClose}
               >
                 <Text style={[styles.btnOutlineText, { color: muted }]}>
@@ -259,7 +269,7 @@ function CreateAnnouncementModal({
                 onPress={handleSubmit}
                 disabled={loading || !title.trim() || !content.trim()}
               >
-                <Text style={styles.btnPrimaryText}>
+                <Text style={[styles.btnPrimaryText, { color: btnTextColor }]}>
                   {loading ? "Creating..." : "Create Announcement"}
                 </Text>
               </TouchableOpacity>
@@ -273,14 +283,21 @@ function CreateAnnouncementModal({
 
 // --- Main Component ---
 export default function AdminAnnouncements() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const textColor = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
+  const {
+    bg,
+    cardBg,
+    elevatedBg,
+    fieldBg,
+    text: textColor,
+    muted,
+    tint,
+    tintText,
+    tintSoft,
+    borderCol,
+    borderStrong,
+    danger,
+    btnTextColor,
+  } = useThemeColors();
   const insets = useSafeAreaInsets();
 
   const { token, communityId, enabledFeatures } = useAppContext();
@@ -362,7 +379,7 @@ export default function AdminAnnouncements() {
         <Feather
           name="bell"
           size={32}
-          color={tint}
+          color={tintText}
           style={{ opacity: 0.5, marginBottom: 12 }}
         />
         <Text style={{ fontSize: 14, color: muted }}>
@@ -405,8 +422,10 @@ export default function AdminAnnouncements() {
           style={[styles.headerBtn, { backgroundColor: tint }]}
           onPress={() => setShowCreateModal(true)}
         >
-          <Feather name="plus" size={16} color="#ffffff" />
-          <Text style={styles.headerBtnText}>New</Text>
+          <Feather name="plus" size={16} color={btnTextColor} />
+          <Text style={[styles.headerBtnText, { color: btnTextColor }]}>
+            New
+          </Text>
         </TouchableOpacity>
       </View>
 
@@ -429,9 +448,9 @@ export default function AdminAnnouncements() {
             ]}
           >
             <View
-              style={[styles.summaryIconWrap, { backgroundColor: tint + "15" }]}
+              style={[styles.summaryIconWrap, { backgroundColor: tintSoft }]}
             >
-              <Feather name="bell" size={20} color={tint} />
+              <Feather name="bell" size={20} color={tintText} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={[styles.summaryValue, { color: textColor }]}>
@@ -442,11 +461,11 @@ export default function AdminAnnouncements() {
               </Text>
             </View>
             <TouchableOpacity
-              style={[styles.newBtnInline, { backgroundColor: tint + "15" }]}
+              style={[styles.newBtnInline, { backgroundColor: tintSoft }]}
               onPress={() => setShowCreateModal(true)}
             >
-              <Feather name="plus" size={14} color={tint} />
-              <Text style={[styles.newBtnInlineText, { color: tint }]}>
+              <Feather name="plus" size={14} color={tintText} />
+              <Text style={[styles.newBtnInlineText, { color: tintText }]}>
                 Create
               </Text>
             </TouchableOpacity>
@@ -456,7 +475,7 @@ export default function AdminAnnouncements() {
             <View
               style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
             >
-              <Feather name="list" size={16} color={tint} />
+              <Feather name="list" size={16} color={tintText} />
               <Text style={[styles.sectionTitle, { color: textColor }]}>
                 All Announcements
               </Text>
@@ -486,8 +505,10 @@ export default function AdminAnnouncements() {
                 style={[styles.emptyCreateBtn, { backgroundColor: tint }]}
                 onPress={() => setShowCreateModal(true)}
               >
-                <Feather name="plus" size={14} color="#ffffff" />
-                <Text style={styles.emptyCreateBtnText}>
+                <Feather name="plus" size={14} color={btnTextColor} />
+                <Text
+                  style={[styles.emptyCreateBtnText, { color: btnTextColor }]}
+                >
                   Create Announcement
                 </Text>
               </TouchableOpacity>
@@ -498,11 +519,13 @@ export default function AdminAnnouncements() {
                 <AnnouncementCard
                   key={ann.id}
                   announcement={ann}
-                  theme={theme}
+                  cardBg={cardBg}
                   textColor={textColor}
                   muted={muted}
-                  tint={tint}
+                  tintText={tintText}
+                  tintSoft={tintSoft}
                   borderCol={borderCol}
+                  danger={danger}
                   onDelete={handleDelete}
                 />
               ))}
@@ -515,11 +538,17 @@ export default function AdminAnnouncements() {
         visible={showCreateModal}
         onClose={() => setShowCreateModal(false)}
         onSubmit={handleCreate}
-        theme={theme}
+        elevatedBg={elevatedBg}
+        fieldBg={fieldBg}
         textColor={textColor}
         tint={tint}
+        tintText={tintText}
+        tintSoft={tintSoft}
         muted={muted}
         borderCol={borderCol}
+        borderStrong={borderStrong}
+        danger={danger}
+        btnTextColor={btnTextColor}
       />
 
       <ConfirmModal
@@ -527,7 +556,7 @@ export default function AdminAnnouncements() {
         title="Delete Announcement"
         message="Are you sure you want to delete this announcement? This cannot be undone."
         confirmLabel="Delete"
-        confirmColor="#EF4444"
+        confirmColor={danger}
         icon="trash-2"
         loading={deleteMutation.isPending}
         onConfirm={confirmDelete}
@@ -687,7 +716,6 @@ const styles = StyleSheet.create({
   sheetHandle: {
     width: 40,
     height: 4,
-    backgroundColor: "rgba(150,150,150,0.3)",
     borderRadius: 2,
     alignSelf: "center",
     marginTop: 12,
@@ -731,13 +759,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "#FEE2E2",
+    borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: 10,
     marginBottom: 14,
   },
-  errorBannerText: { fontSize: 13, color: "#991B1B", flex: 1 },
+  errorBannerText: { fontSize: 13, flex: 1 },
   inputGroup: { marginBottom: 16 },
   inputLabel: {
     fontSize: 11,

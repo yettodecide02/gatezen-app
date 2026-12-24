@@ -15,8 +15,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery } from "@tanstack/react-query";
 import Toast from "@/components/Toast";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { useToast } from "@/hooks/useToast";
 import { useAppContext } from "@/contexts/AppContext";
 import { queryKeys } from "@/lib/queryKeys";
@@ -53,9 +52,15 @@ function getInitials(name = "") {
 }
 
 // --- Resident Row ---
-function ResidentRow({ resident, theme, textColor, muted, tint, borderCol }) {
-  const isDark = theme === "dark";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
+function ResidentRow({
+  resident,
+  cardBg,
+  fieldBg,
+  textColor,
+  muted,
+  borderCol,
+  success,
+}) {
   const color = getAvatarColor(resident.name || "");
   const phone = resident.phone || resident.phoneNumber || resident.contact;
   const unit = resident.unitNumber || resident.unit?.number;
@@ -85,7 +90,7 @@ function ResidentRow({ resident, theme, textColor, muted, tint, borderCol }) {
             <View
               style={[
                 styles.metaChip,
-                { backgroundColor: isDark ? "#252525" : "#F1F5F9" },
+                { backgroundColor: fieldBg },
               ]}
             >
               <Feather name="home" size={9} color={muted} />
@@ -104,7 +109,7 @@ function ResidentRow({ resident, theme, textColor, muted, tint, borderCol }) {
             <View
               style={[
                 styles.metaChip,
-                { backgroundColor: isDark ? "#252525" : "#F1F5F9" },
+                { backgroundColor: fieldBg },
               ]}
             >
               <Feather name="mail" size={9} color={muted} />
@@ -126,13 +131,13 @@ function ResidentRow({ resident, theme, textColor, muted, tint, borderCol }) {
             onPress={() => Linking.openURL(`tel:${phone}`)}
             style={[
               styles.callBtn,
-              { backgroundColor: "#10B98115", borderColor: "#10B98140" },
+              { backgroundColor: success + "18", borderColor: success + "40" },
             ]}
           >
-            <Feather name="phone" size={14} color="#10B981" />
+            <Feather name="phone" size={14} color={success} />
           </TouchableOpacity>
           <Text
-            style={{ fontSize: 10, color: "#10B981", fontWeight: "600" }}
+            style={{ fontSize: 10, color: success, fontWeight: "600" }}
             numberOfLines={1}
             ellipsizeMode="tail"
           >
@@ -146,21 +151,22 @@ function ResidentRow({ resident, theme, textColor, muted, tint, borderCol }) {
 
 // --- Main Component ---
 export default function Directory() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const textColor = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
-  const fieldBg = isDark ? "#1A1A1A" : "#FFFFFF";
+  const {
+    bg,
+    cardBg,
+    fieldBg,
+    text: textColor,
+    muted,
+    tint,
+    borderCol,
+    success,
+  } = useThemeColors();
   const insets = useSafeAreaInsets();
 
   const [query, setQuery] = useState("");
   const [blockFilter, setBlockFilter] = useState("ALL");
 
-  const { toast, showError, hideToast } = useToast();
+  const { toast, hideToast } = useToast();
   const { user, token } = useAppContext();
 
   const {
@@ -389,11 +395,12 @@ export default function Directory() {
                     <ResidentRow
                       key={r.id || r.email}
                       resident={r}
-                      theme={theme}
+                      cardBg={cardBg}
+                      fieldBg={fieldBg}
                       textColor={textColor}
                       muted={muted}
-                      tint={tint}
                       borderCol={borderCol}
+                      success={success}
                     />
                   ))}
                 </View>

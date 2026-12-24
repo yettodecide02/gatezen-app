@@ -1,5 +1,5 @@
 // @ts-nocheck
-import React, { useState } from "react";
+import { useState } from "react";
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -18,8 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import Toast from "@/components/Toast";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { useToast } from "@/hooks/useToast";
 import { useAppContext } from "@/contexts/AppContext";
 import { queryKeys } from "@/lib/queryKeys";
@@ -38,16 +37,18 @@ const TYPE_CFG = {
 };
 
 export default function AdminParking() {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === "dark";
-  const bg = useThemeColor({}, "background");
-  const text = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
+  const {
+    bg,
+    cardBg,
+    fieldBg,
+    text,
+    muted,
+    tint,
+    borderCol,
+    btnTextColor,
+    success,
+  } = useThemeColors();
   const insets = useSafeAreaInsets();
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
-  const fieldBg = isDark ? "#111111" : "#F8FAFC";
 
   const { token, communityId } = useAppContext();
   const queryClient = useQueryClient();
@@ -207,8 +208,8 @@ export default function AdminParking() {
             paddingVertical: 9,
           }}
         >
-          <Feather name="plus" size={16} color={isDark ? "#11181C" : "#fff"} />
-          <Text style={{ fontSize: 13, fontWeight: "700", color: isDark ? "#11181C" : "#fff" }}>
+          <Feather name="plus" size={16} color={btnTextColor} />
+          <Text style={{ fontSize: 13, fontWeight: "700", color: btnTextColor }}>
             Add Spot
           </Text>
         </Pressable>
@@ -303,7 +304,7 @@ export default function AdminParking() {
                       paddingHorizontal: 10,
                       paddingVertical: 5,
                       borderRadius: 8,
-                      backgroundColor: isAvail ? "#10B98120" : "#94A3B820",
+                      backgroundColor: isAvail ? success + "20" : muted + "20",
                     }}
                   >
                     {toggling === s.id ? (
@@ -313,7 +314,7 @@ export default function AdminParking() {
                         style={{
                           fontSize: 11,
                           fontWeight: "700",
-                          color: isAvail ? "#10B981" : "#94A3B8",
+                          color: isAvail ? success : muted,
                         }}
                       >
                         {isAvail ? "OPEN" : "CLOSED"}

@@ -18,8 +18,7 @@ import ConfirmModal from "@/components/ConfirmModal";
 import LoadingButton from "@/components/LoadingButton";
 import Toast from "@/components/Toast";
 import { useAppContext } from "@/contexts/AppContext";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { useToast } from "@/hooks/useToast";
 import { queryKeys } from "@/lib/queryKeys";
 import {
@@ -30,14 +29,16 @@ import {
 } from "@/lib/queries/admin";
 
 export default function UnitResidency() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const textColor = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.08)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
+  const {
+    bg,
+    cardBg,
+    fieldBg,
+    text: textColor,
+    muted,
+    tint,
+    tintSoft,
+    borderCol,
+  } = useThemeColors();
   const insets = useSafeAreaInsets();
   const { unitId, unitNumber, blockName } = useLocalSearchParams();
   const { token, user } = useAppContext();
@@ -304,8 +305,8 @@ export default function UnitResidency() {
               style={[
                 styles.statCard,
                 {
-                  backgroundColor: isDark ? "#111111" : "#F8FAFC",
-                  borderColor,
+                  backgroundColor: fieldBg,
+                  borderColor: borderCol,
                 },
               ]}
             >
@@ -402,11 +403,7 @@ export default function UnitResidency() {
                     styles.residentCard,
                     {
                       borderColor: borderCol,
-                      backgroundColor: isPrimary
-                        ? `${tint}10`
-                        : isDark
-                          ? "#111111"
-                          : "#F8FAFC",
+                      backgroundColor: isPrimary ? tintSoft : fieldBg,
                     },
                   ]}
                 >

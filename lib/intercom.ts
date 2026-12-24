@@ -3,6 +3,9 @@ import axios from "axios";
 import { NativeModules, Platform } from "react-native";
 import supabase from "@/lib/supabase";
 import { config } from "@/lib/config";
+import { getToken } from "@/lib/auth";
+import queryClient from "@/lib/queryClient";
+import { queryKeys } from "@/lib/queryKeys";
 
 export type CallType = "R2R" | "R2G" | "G2R";
 
@@ -377,5 +380,106 @@ export async function notifyCallCancelled(
     );
   } catch {
     // Non-critical
+  }
+}
+
+// ── Call History & Android Call Display Permissions ──────────────────────────
+
+export type CallLogStatus =
+  | "INITIATED"
+  | "ACCEPTED"
+  | "REJECTED"
+  | "MISSED"
+  | "ENDED"
+  | "BUSY";
+
+export type CallHistoryFilter = "all" | "missed" | "incoming" | "outgoing";
+
+export interface CallHistoryItem {
+  id: string;
+  callId: string;
+  callType: CallType;
+  direction: "incoming" | "outgoing";
+  status: CallLogStatus;
+  durationSec: number;
+  startedAt: string;
+  answeredAt: string | null;
+  endedAt: string | null;
+  peer: {
+    id: string;
+    name: string;
+    role: string;
+    unitNumber: string | null;
+    blockName: string | null;
+  };
+}
+
+export async function recordCallEvent(
+  params: {
+    callId: string;
+    callType?: CallType;
+    callerId?: string;
+    receiverId?: string;
+    status: CallLogStatus;
+    durationSec?: number;
+  },
+  token?: string | null,
+): Promise<void> {
+  if (!params.callId) return;
+  try {
+    const authToken = token ?? (await getToken());
+    if (!authToken) return;
+    await axios.post(`${config.backendUrl}/intercom/history`, params, {
+      headers: { Authorization: `Bearer ${authToken}` },
+      timeout: 5000,
+    });
+    queryClient.invalidateQueries({ queryKey: queryKeys.intercom.all });
+  } catch {
+    // Non-critical — never block call flow on history logging
+  }
+}
+
+export async function fetchCallHistory(
+  token: string,
+  filter: CallHistoryFilter = "all",
+  limit = 50,
+): Promise<CallHistoryItem[]> {
+  const res = await axios.get(`${config.backendUrl}/intercom/history`, {
+    params: { filter, limit },
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return Array.isArray(res.data?.calls) ? res.data.calls : [];
+}
+
+export interface CallDisplayPermissions {
+  canDrawOverlays: boolean;
+  canUseFullScreenIntent: boolean;
+  sdkInt: number;
+}
+
+export async function getCallDisplayPermissions(): Promise<CallDisplayPermissions> {
+  if (Platform.OS !== "android" || !NativeModules.IntercomState?.getCallDisplayPermissions) {
+    return { canDrawOverlays: true, canUseFullScreenIntent: true, sdkInt: 0 };
+  }
+  try {
+    return await NativeModules.IntercomState.getCallDisplayPermissions();
+  } catch {
+    return { canDrawOverlays: true, canUseFullScreenIntent: true, sdkInt: 0 };
+  }
+}
+
+export function openOverlaySettings(): void {
+  if (Platform.OS === "android") {
+    try {
+      NativeModules.IntercomState?.openOverlaySettings?.();
+    } catch {}
+  }
+}
+
+export function openFullScreenIntentSettings(): void {
+  if (Platform.OS === "android") {
+    try {
+      NativeModules.IntercomState?.openFullScreenIntentSettings?.();
+    } catch {}
   }
 }

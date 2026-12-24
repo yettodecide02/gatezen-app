@@ -1,5 +1,5 @@
 ﻿// @ts-nocheck
-import React, { useState } from "react";
+import { useState } from "react";
 import {
   ScrollView,
   Text,
@@ -10,8 +10,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { useAppContext } from "@/contexts/AppContext";
 import { queryKeys } from "@/lib/queryKeys";
 import {
@@ -38,18 +37,12 @@ const K_STATUS = {
 };
 
 export default function GatekeeperVisitors() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const text = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
+  const { bg, cardBg, text, muted, tint, borderCol, danger } =
+    useThemeColors();
   const insets = useSafeAreaInsets();
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
 
   const { toast, showError, showSuccess, hideToast } = useToast();
-  const { user, token, enabledFeatures } = useAppContext();
+  const { token, enabledFeatures } = useAppContext();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState("visitors");
   const [updating, setUpdating] = useState(null);
@@ -331,8 +324,8 @@ export default function GatekeeperVisitors() {
                             paddingVertical: 8,
                             borderRadius: 10,
                             borderWidth: 1,
-                            borderColor: "#EF444430",
-                            backgroundColor: "#EF444408",
+                            borderColor: danger + "30",
+                            backgroundColor: danger + "0D",
                             alignItems: "center",
                           }}
                         >
@@ -340,7 +333,7 @@ export default function GatekeeperVisitors() {
                             style={{
                               fontSize: 12,
                               fontWeight: "600",
-                              color: "#EF4444",
+                              color: danger,
                             }}
                           >
                             Deny
@@ -531,8 +524,8 @@ export default function GatekeeperVisitors() {
                               paddingVertical: 8,
                               borderRadius: 10,
                               borderWidth: 1,
-                              borderColor: "#EF444430",
-                              backgroundColor: "#EF444408",
+                              borderColor: danger + "30",
+                              backgroundColor: danger + "0D",
                               alignItems: "center",
                             }}
                           >
@@ -540,7 +533,7 @@ export default function GatekeeperVisitors() {
                               style={{
                                 fontSize: 12,
                                 fontWeight: "600",
-                                color: "#EF4444",
+                                color: danger,
                               }}
                             >
                               Reject

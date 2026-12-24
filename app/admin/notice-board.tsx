@@ -19,8 +19,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import ConfirmModal from "@/components/ConfirmModal";
 import Toast from "@/components/Toast";
-import { useColorScheme } from "@/hooks/useColorScheme";
-import { useThemeColor } from "@/hooks/useThemeColor";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { useToast } from "@/hooks/useToast";
 import { useAppContext } from "@/contexts/AppContext";
 import { queryKeys } from "@/lib/queryKeys";
@@ -125,7 +124,7 @@ function NoticeCard({
         <View
           style={[
             styles.noticeCatIcon,
-            { backgroundColor: isDark ? cfg.darkBg : cfg.bg },
+            { backgroundColor: cfg.color + "1F" },
           ]}
         >
           <Feather name={cfg.icon} size={13} color={cfg.color} />
@@ -142,7 +141,7 @@ function NoticeCard({
               <View
                 style={[
                   styles.pinnedBadge,
-                  { backgroundColor: isDark ? cfg.darkBg : cfg.bg },
+                  { backgroundColor: cfg.color + "1F" },
                 ]}
               >
                 <Feather name="bookmark" size={8} color={cfg.color} />
@@ -156,7 +155,7 @@ function NoticeCard({
             <View
               style={[
                 styles.catPill,
-                { backgroundColor: isDark ? cfg.darkBg : cfg.bg },
+                { backgroundColor: cfg.color + "1F" },
               ]}
             >
               <Text style={[styles.catPillText, { color: cfg.color }]}>
@@ -175,7 +174,10 @@ function NoticeCard({
         </View>
         <TouchableOpacity
           onPress={() => onDelete(notice.id)}
-          style={[styles.delBtn, { borderColor: "#FEE2E2" }]}
+          style={[
+            styles.delBtn,
+            { borderColor: "#EF444435", backgroundColor: "#EF444412" },
+          ]}
         >
           <Feather name="trash-2" size={13} color="#EF4444" />
         </TouchableOpacity>
@@ -200,16 +202,22 @@ function PostNoticeModal({
   visible,
   onClose,
   onSubmit,
-  theme,
-  textColor,
-  tint,
-  muted,
-  borderCol,
+  colors,
 }) {
-  const isDark = theme === "dark";
-  const inputBg = isDark ? "#252525" : "#F8FAFC";
-  const inputBorder = isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.1)";
-  const sheetBg = isDark ? "#141414" : "#FFFFFF";
+  const {
+    elevatedBg: sheetBg,
+    fieldBg: inputBg,
+    text: textColor,
+    tint,
+    tintText,
+    tintSoft,
+    muted,
+    borderCol,
+    borderStrong: inputBorder,
+    danger,
+    info,
+    btnTextColor,
+  } = colors;
 
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
@@ -267,10 +275,10 @@ function PostNoticeModal({
                 <View
                   style={[
                     styles.sheetIconWrap,
-                    { backgroundColor: tint + "15" },
+                    { backgroundColor: tintSoft },
                   ]}
                 >
-                  <Feather name="file-text" size={18} color={tint} />
+                  <Feather name="file-text" size={18} color={tintText} />
                 </View>
                 <Text style={[styles.sheetTitle, { color: textColor }]}>
                   Post Notice
@@ -290,9 +298,19 @@ function PostNoticeModal({
               keyboardShouldPersistTaps="handled"
             >
               {!!error && (
-                <View style={styles.errorBanner}>
-                  <Feather name="alert-circle" size={14} color="#EF4444" />
-                  <Text style={styles.errorBannerText}>{error}</Text>
+                <View
+                  style={[
+                    styles.errorBanner,
+                    {
+                      backgroundColor: danger + "18",
+                      borderColor: danger + "35",
+                    },
+                  ]}
+                >
+                  <Feather name="alert-circle" size={14} color={danger} />
+                  <Text style={[styles.errorBannerText, { color: danger }]}>
+                    {error}
+                  </Text>
                 </View>
               )}
 
@@ -336,12 +354,8 @@ function PostNoticeModal({
                           styles.catOption,
                           {
                             backgroundColor: active
-                              ? isDark
-                                ? cfg.darkBg
-                                : cfg.bg
-                              : isDark
-                                ? "#252525"
-                                : "#F8FAFC",
+                              ? cfg.color + "1F"
+                              : inputBg,
                             borderColor: active ? cfg.color : inputBorder,
                           },
                         ]}
@@ -403,7 +417,7 @@ function PostNoticeModal({
                 style={[
                   styles.pinRow,
                   {
-                    backgroundColor: isDark ? "#252525" : "#F8FAFC",
+                    backgroundColor: inputBg,
                     borderColor: inputBorder,
                   },
                 ]}
@@ -412,18 +426,14 @@ function PostNoticeModal({
                   style={[
                     styles.pinIconWrap,
                     {
-                      backgroundColor: pinned
-                        ? "#3B82F620"
-                        : isDark
-                          ? "#1A1A1A"
-                          : "#EEF2FF",
+                      backgroundColor: pinned ? info + "20" : borderCol,
                     },
                   ]}
                 >
                   <Feather
                     name="bookmark"
                     size={14}
-                    color={pinned ? "#3B82F6" : muted}
+                    color={pinned ? info : muted}
                   />
                 </View>
                 <View style={{ flex: 1 }}>
@@ -438,11 +448,7 @@ function PostNoticeModal({
                   style={[
                     styles.toggleTrack,
                     {
-                      backgroundColor: pinned
-                        ? "#3B82F6"
-                        : isDark
-                          ? "#3A3A3A"
-                          : "#D1D5DB",
+                      backgroundColor: pinned ? info : borderCol,
                     },
                   ]}
                 >
@@ -461,7 +467,7 @@ function PostNoticeModal({
                 style={[
                   styles.btnOutline,
                   {
-                    borderColor: isDark ? "rgba(255,255,255,0.15)" : "#E2E8F0",
+                    borderColor: inputBorder,
                   },
                 ]}
                 onPress={handleClose}
@@ -483,7 +489,7 @@ function PostNoticeModal({
                 onPress={handleSubmit}
                 disabled={loading || !title.trim() || !content.trim()}
               >
-                <Text style={styles.btnPrimaryText}>
+                <Text style={[styles.btnPrimaryText, { color: btnTextColor }]}>
                   {loading ? "Posting..." : "Post Notice"}
                 </Text>
               </TouchableOpacity>
@@ -497,14 +503,17 @@ function PostNoticeModal({
 
 // --- Main Component ---
 export default function AdminNoticeBoard() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const textColor = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
+  const colors = useThemeColors();
+  const {
+    isDark,
+    bg,
+    cardBg,
+    text: textColor,
+    tint,
+    muted,
+    borderCol,
+    danger,
+  } = colors;
   const insets = useSafeAreaInsets();
 
   const { token, communityId, enabledFeatures } = useAppContext();
@@ -791,11 +800,7 @@ export default function AdminNoticeBoard() {
         visible={showPostModal}
         onClose={() => setShowPostModal(false)}
         onSubmit={handlePost}
-        theme={theme}
-        textColor={textColor}
-        tint={tint}
-        muted={muted}
-        borderCol={borderCol}
+        colors={colors}
       />
 
       <ConfirmModal
@@ -803,7 +808,7 @@ export default function AdminNoticeBoard() {
         title="Delete Notice"
         message="Are you sure you want to delete this notice? This cannot be undone."
         confirmLabel="Delete"
-        confirmColor="#EF4444"
+        confirmColor={danger}
         icon="trash-2"
         loading={deleteMutation.isPending}
         onConfirm={confirmDelete}
@@ -892,15 +897,6 @@ const styles = StyleSheet.create({
   },
   summaryValue: { fontSize: 22, fontWeight: "700", letterSpacing: -0.5 },
   summaryLabel: { fontSize: 12, fontWeight: "500", marginTop: 1 },
-  newBtnInline: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 10,
-  },
-  newBtnInlineText: { fontSize: 13, fontWeight: "600" },
   sectionRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -1051,13 +1047,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    backgroundColor: "#FEE2E2",
+    borderWidth: 1,
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: 10,
     marginBottom: 14,
   },
-  errorBannerText: { fontSize: 13, color: "#991B1B", flex: 1 },
+  errorBannerText: { fontSize: 13, flex: 1 },
   inputGroup: { marginBottom: 16 },
   inputLabel: {
     fontSize: 11,

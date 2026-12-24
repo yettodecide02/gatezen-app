@@ -1,5 +1,5 @@
 // @ts-nocheck
-import React, { useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   ScrollView,
   Text,
@@ -14,8 +14,7 @@ import { router } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
-import { useThemeColor } from "@/hooks/useThemeColor";
-import { useColorScheme } from "@/hooks/useColorScheme";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { useAppContext } from "@/contexts/AppContext";
 import { queryKeys } from "@/lib/queryKeys";
 import { fetchResidentDocuments } from "@/lib/queries/resident";
@@ -24,20 +23,14 @@ import Toast from "@/components/Toast";
 import { useToast } from "@/hooks/useToast";
 
 export default function Documents() {
-  const theme = useColorScheme() ?? "light";
-  const isDark = theme === "dark";
-  const bg = useThemeColor({}, "background");
-  const text = useThemeColor({}, "text");
-  const tint = useThemeColor({}, "tint");
+  const { bg, cardBg, fieldBg, text, muted, tintText, borderCol } =
+    useThemeColors();
+  const tint = tintText;
   const insets = useSafeAreaInsets();
-  const muted = isDark ? "#94A3B8" : "#64748B";
-  const borderCol = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)";
-  const cardBg = isDark ? "#1A1A1A" : "#FFFFFF";
-  const fieldBg = isDark ? "#111111" : "#F8FAFC";
 
   const [searchQuery, setSearchQuery] = useState("");
   const [downloadingId, setDownloadingId] = useState(null);
-  const { toast, showError, showSuccess, showInfo, hideToast } = useToast();
+  const { toast, showError, showSuccess, hideToast } = useToast();
   const { user, token } = useAppContext();
 
   const { data: allPdfs = [], isLoading: loading } = useQuery({

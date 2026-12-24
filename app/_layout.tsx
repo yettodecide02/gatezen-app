@@ -5,6 +5,7 @@ import {
 } from "@react-navigation/native";
 import { useFonts } from "expo-font";
 import * as Notifications from "expo-notifications";
+import * as SplashScreen from "expo-splash-screen";
 import { Stack, usePathname, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useRef } from "react";
@@ -13,21 +14,27 @@ import "react-native-reanimated";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { QueryClientProvider } from "@tanstack/react-query";
-import { AppContextProvider } from "@/contexts/AppContext";
-import { useAppContext } from "@/contexts/AppContext";
+import {
+  AppContextProvider,
+  useAppContext,
+} from "@/contexts/AppContext";
+import { Colors } from "@/constants/Colors";
 import { useColorScheme } from "@/hooks/useColorScheme";
 import { setupAxiosInterceptors } from "@/lib/api";
-import { getToken } from "@/lib/auth";
+import { getToken, getUser, isAuthed } from "@/lib/auth";
 import queryClient from "@/lib/queryClient";
 import {
   busyCall,
   emitBusyMissedCall,
   getActiveCallId,
+  recordCallEvent,
   subscribeToIncomingCalls,
 } from "@/lib/intercom";
 import {
   configureNotificationHandler,
   createNotificationChannel,
+  HANDLED_NOTIFICATION_ROUTES,
+  isActionableNotificationResponse,
   registerForPushNotifications,
 } from "@/lib/notifications";
 
@@ -57,12 +64,23 @@ function IntercomSubscription() {
         return;
       }
       const activeCallId = getActiveCallId();
+      if (activeCallId === payload.callId) {
+        handledIntercomCallIds.add(payload.callId);
+        return;
+      }
       if (
         (pathnameRef.current?.includes("intercom/call") || activeCallId) &&
         activeCallId !== payload.callId
       ) {
         handledIntercomCallIds.add(payload.callId);
         busyCall(payload, user.id).catch(() => {});
+        recordCallEvent({
+          callId: payload.callId,
+          callType: payload.callType,
+          callerId: payload.callerId,
+          receiverId: user.id,
+          status: "BUSY",
+        });
         emitBusyMissedCall(payload.callerName || "Someone");
         return;
       }
@@ -87,13 +105,14 @@ function IntercomSubscription() {
   return null;
 }
 
+// Keep native splash visible until fonts load and root view lays out
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
 // Configure foreground notification behaviour once at the module level
 configureNotificationHandler();
 // Create the Android notification channel at raw startup, before any JWT is
 // available, so Android never silently discards notifications due to a missing channel.
 createNotificationChannel().catch(() => {});
-
-import { Colors } from "@/constants/Colors";
 
 // Theme objects defined outside the component — no re-creation on every render
 const LightNavTheme = {
@@ -151,9 +170,16 @@ export default function RootLayout() {
 
   const lastResponseHandledRef = useRef(false);
 
-  const [loaded] = useFonts({
+  const [loaded, fontError] = useFonts({
     SpaceMono: require("../assets/fonts/SpaceMono-Regular.ttf"),
   });
+  const fontsReady = loaded || !!fontError;
+
+  const onRootLayout = useCallback(() => {
+    if (fontsReady) {
+      SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [fontsReady]);
 
   // Shared handler so the same navigation logic runs for both:
   //   (a) background/foreground notification taps  → addNotificationResponseReceivedListener
@@ -161,98 +187,71 @@ export default function RootLayout() {
   const handleNotificationResponse = useCallback(
     (data: Record<string, string>, actionIdentifier?: string) => {
       if (!data?.type) return;
-      switch (data.type) {
-        case "VISITOR_CHECKIN":
-        case "VISITOR_CHECKOUT":
-          router.push("/resident/visitors/passes");
-          break;
-        case "PACKAGE":
-          router.push("/(tabs)/mypackages");
-          break;
-        case "ANNOUNCEMENT":
-          router.push("/(tabs)/home");
-          break;
-        case "notice":
-          router.push("/resident/notice-board");
-          break;
-        case "survey":
-          router.push("/resident/surveys");
-          break;
-        case "poll":
-          router.push("/resident/election-polls");
-          break;
-        case "MEETING":
-          router.push("/resident/meetings");
-          break;
-        case "EMERGENCY_SOS":
-          router.push("/resident/community/emergency");
-          break;
-        case "TICKET_UPDATE":
-          router.push("/resident/maintenance");
-          break;
-        case "MAINTENANCE_REQUEST":
-          router.push("/admin/maintenance");
-          break;
-        case "VEHICLE_REQUEST":
-          router.push("/admin/vehicles");
-          break;
-        case "NEW_RESIDENT":
-        case "NEW_USER":
-          router.push("/admin");
-          break;
-        case "BOOKING_REMINDER":
-          router.push("/resident/bookings");
-          break;
-        case "INTERCOM_CALL": {
-          if (actionIdentifier === "DECLINE") {
-            Notifications.dismissAllNotificationsAsync().catch(() => {});
-            break;
-          }
-          const sentAt = data.sentAt ? Number(data.sentAt) : 0;
-          if (sentAt > 0 && Date.now() - sentAt > 45_000) {
-            break;
-          }
-          if (
-            data.callId &&
-            data.callerId &&
-            !handledIntercomCallIds.has(data.callId)
-          ) {
-            const activeCallId = getActiveCallId();
-            if (
-              (pathnameRef.current?.includes("intercom/call") || activeCallId) &&
-              activeCallId !== data.callId
-            ) {
-              handledIntercomCallIds.add(data.callId);
-              busyCall({
-                callId: data.callId,
-                callType: (data.callType as any) ?? "R2G",
-                callerId: data.callerId,
-                callerName: data.callerName ?? "Unknown",
-                receiverId: "",
-              }).catch(() => {});
-              emitBusyMissedCall(data.callerName || "Someone");
-              break;
-            }
-            handledIntercomCallIds.add(data.callId);
-            router.push({
-              pathname: "/intercom/call",
-              params: {
-                mode: "incoming",
-                callId: data.callId,
-                callType: data.callType ?? "R2G",
-                peerId: data.callerId,
-                peerName: data.callerName ?? "Unknown",
-                peerUnit: data.callerUnit ?? "",
-                peerBlock: data.callerBlock ?? "",
-                sentAt: data.sentAt ?? String(Date.now()),
-                ...(actionIdentifier === "ANSWER" ? { autoAccept: "1" } : {}),
-              },
+
+      const staticRoute = HANDLED_NOTIFICATION_ROUTES[data.type];
+      if (staticRoute) {
+        router.push(staticRoute as any);
+        return;
+      }
+
+      if (data.type === "INTERCOM_CALL") {
+        if (actionIdentifier === "DECLINE") {
+          Notifications.dismissAllNotificationsAsync().catch(() => {});
+          if (data.callId && data.callerId) {
+            recordCallEvent({
+              callId: data.callId,
+              callType: (data.callType as any) ?? "R2G",
+              callerId: data.callerId,
+              status: "REJECTED",
             });
           }
-          break;
+          return;
         }
-        default:
-          break;
+        const sentAt = data.sentAt ? Number(data.sentAt) : 0;
+        if (sentAt > 0 && Date.now() - sentAt > 45_000) {
+          return;
+        }
+        if (
+          data.callId &&
+          data.callerId &&
+          !handledIntercomCallIds.has(data.callId)
+        ) {
+          const activeCallId = getActiveCallId();
+          if (activeCallId === data.callId) {
+            handledIntercomCallIds.add(data.callId);
+            return;
+          }
+          if (
+            (pathnameRef.current?.includes("intercom/call") || activeCallId) &&
+            activeCallId !== data.callId
+          ) {
+            handledIntercomCallIds.add(data.callId);
+            busyCall({
+              callId: data.callId,
+              callType: (data.callType as any) ?? "R2G",
+              callerId: data.callerId,
+              callerName: data.callerName ?? "Unknown",
+              receiverId: "",
+            }).catch(() => {});
+            emitBusyMissedCall(data.callerName || "Someone");
+            return;
+          }
+          handledIntercomCallIds.add(data.callId);
+          router.push({
+            pathname: "/intercom/call",
+            params: {
+              mode: "incoming",
+              callId: data.callId,
+              callType: data.callType ?? "R2G",
+              peerId: data.callerId,
+              peerName: data.callerName ?? "Unknown",
+              peerUnit: data.callerUnit ?? "",
+              peerBlock: data.callerBlock ?? "",
+              sentAt: data.sentAt ?? String(Date.now()),
+              ...(actionIdentifier === "ANSWER" ? { autoAccept: "1" } : {}),
+            },
+          });
+        }
       }
     },
     [],
@@ -261,17 +260,43 @@ export default function RootLayout() {
   // Handle the notification that LAUNCHED the app from a killed state,
   // only after fonts are loaded so the Stack navigator is mounted.
   useEffect(() => {
-    if (!loaded || lastResponseHandledRef.current) return;
+    if (!fontsReady || lastResponseHandledRef.current) return;
     lastResponseHandledRef.current = true;
-    Notifications.getLastNotificationResponseAsync().then((response) => {
-      if (!response) return;
-      const data = response.notification.request.content.data as Record<
-        string,
-        string
-      >;
-      handleNotificationResponse(data, response.actionIdentifier);
-    });
-  }, [loaded, handleNotificationResponse]);
+    Notifications.getLastNotificationResponseAsync()
+      .then(async (response) => {
+        if (!response) return;
+        const data = response.notification.request.content.data as Record<
+          string,
+          string
+        >;
+        const actionIdentifier = response.actionIdentifier;
+
+        // Always clear so stale/OEM Intent extras are never re-consumed
+        Notifications.clearLastNotificationResponseAsync().catch(() => {});
+
+        if (!isActionableNotificationResponse(data, actionIdentifier)) {
+          return;
+        }
+
+        const authed = await isAuthed();
+        if (!authed) return;
+        const user = await getUser<{ status?: string }>();
+        if (!user || user.status === "PENDING" || user.status === "REJECTED") {
+          return;
+        }
+
+        // Wait a tick if still on `/` so IndexRedirect finishes router.replace(homeRoute)
+        // first, ensuring Back returns to the home screen instead of a dead spinner.
+        if (pathnameRef.current === "/") {
+          setTimeout(() => {
+            handleNotificationResponse(data, actionIdentifier);
+          }, 80);
+        } else {
+          handleNotificationResponse(data, actionIdentifier);
+        }
+      })
+      .catch(() => {});
+  }, [fontsReady, handleNotificationResponse]);
 
   useEffect(() => {
     // Listen for notifications received while app is in foreground
@@ -304,7 +329,7 @@ export default function RootLayout() {
     };
   }, [handleNotificationResponse]);
 
-  if (!loaded) {
+  if (!fontsReady) {
     return null;
   }
 
@@ -314,6 +339,7 @@ export default function RootLayout() {
         <IntercomSubscription />
         <SafeAreaProvider>
           <View
+            onLayout={onRootLayout}
             style={{
               flex: 1,
               backgroundColor:
@@ -326,7 +352,6 @@ export default function RootLayout() {
               value={colorScheme === "dark" ? DarkNavTheme : LightNavTheme}
             >
               <Stack
-                initialRouteName="auth/login"
                 screenOptions={{
                   headerShown: false,
                   animation:
@@ -338,6 +363,7 @@ export default function RootLayout() {
                   },
                 }}
               >
+                <Stack.Screen name="index" />
                 <Stack.Screen name="auth/login" />
                 <Stack.Screen name="auth/register" />
                 <Stack.Screen name="auth/forgot-password" />
